@@ -160,7 +160,7 @@ textarea.notes{width:100%;border:none;outline:none;resize:vertical;min-height:70
 <script>
 'use strict';
 // ====== Configuración ======
-const GOOGLE_CLIENT_ID=''; // Se rellena cuando esté creado en Google Cloud (también se puede pegar desde Ajustes)
+const GOOGLE_CLIENT_ID='7330907983-v6kr6uovj9apl1g8upi77s8p7jjhut0m.apps.googleusercontent.com'; // Se rellena cuando esté creado en Google Cloud (también se puede pegar desde Ajustes)
 const REPO='albertomirandaordono-maker/mg-family-planner-datos';
 const API='https://api.github.com/repos/'+REPO+'/contents/';
 const DATAFILE='data/todos.json';
@@ -625,7 +625,7 @@ function openSettings(){
  </div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v1</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v2</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
