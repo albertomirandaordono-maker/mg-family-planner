@@ -50,7 +50,18 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:12px}
 .due{border-radius:6px;padding:2px 7px;font-weight:600}
 .due.late{background:var(--late-bg);color:var(--late)}.due.today{background:var(--today-bg);color:var(--today)}.due.soon{background:var(--soon-bg);color:var(--soon)}
-.cat{background:var(--chip);color:#3E4F63;border-radius:6px;padding:2px 7px}
+.cat{background:color-mix(in srgb,var(--tc,#68727a) 13%,#fff);color:var(--tc,#3E4F63);border-radius:6px;padding:2px 7px;font-weight:600}
+.card.tint{background:color-mix(in srgb,var(--tc) 6%,#fff)}
+.card.nohdl{padding-left:12px}
+.cic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--tc) 14%,#fff);color:var(--tc);margin-right:2px}
+.ci{width:19px;height:19px;flex:none}
+.sec{margin:10px 6px 0;font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.sec.late{color:var(--late)}
+.catpick{display:flex;flex-wrap:wrap;gap:6px}
+.catpick button{display:flex;align-items:center;gap:6px;border:1px solid #CBD6E3;background:#fff;border-radius:999px;height:36px;padding:0 12px 0 9px;font-size:13px;color:var(--ink)}
+.catpick button .ci{width:17px;height:17px;color:var(--tc)}
+.catpick button.on{background:color-mix(in srgb,var(--tc) 15%,#fff);border-color:var(--tc);font-weight:600}
+.sub .cic{width:30px;height:30px;border-radius:8px}.sub .cic .ci{width:16px;height:16px}
 .ex{color:var(--mut)}
 .av{flex:none;min-width:28px;height:28px;padding:0 4px;border-radius:14px;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .empty{text-align:center;color:var(--mut);padding:40px 20px;font-size:14px}
@@ -166,6 +177,22 @@ const API='https://api.github.com/repos/'+REPO+'/contents/';
 const DATAFILE='data/todos.json';
 const DEFAULT_CATS=['Casa','Leo','Mateo','Familia','Viajes','Compras','Papeles','Trabajo'];
 const COL={A:'#2F6DB5',C:'#B5541F',AC:'#2F7D5B'};
+// Iconos y colores por categoría, como en la app de gastos (iconos de línea de Lucide, licencia ISC)
+const IP={
+ house:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+ baby:'<path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5"/><path d="M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+ plane:'<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+ cart:'<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+ file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+ briefcase:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+ dot:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/>'
+};
+const CATDEF={casa:['house','#4f6f93'],leo:['baby','#6964a0'],mateo:['baby','#a65d6e'],familia:['users','#a3577f'],viajes:['plane','#4d7790'],compras:['cart','#b0741c'],papeles:['file','#6e6661'],trabajo:['briefcase','#4a7d77']};
+const normC=c=>String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+const catDef=c=>CATDEF[normC(c)]||['dot','#68727a'];
+const catIcon=c=>`<svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[catDef(c)[0]]}</svg>`;
+const tcv=c=>'--tc:'+catDef(c)[1];
 const GSCOPE='https://www.googleapis.com/auth/calendar';
 
 // ====== Utilidades ======
@@ -200,7 +227,7 @@ let dirty;try{dirty=JSON.parse(ls('mgfp-dirty'))||{}}catch(_){dirty={}}
 let tok=ls('mgfp-token')||'';
 {const m=location.hash.match(/clave=([^&]+)/);if(m){tok=decodeURIComponent(m[1]).trim();ls('mgfp-token',tok);history.replaceState(null,'',location.pathname+'#todos')}}
 let tab=location.hash==='#cal'?'cal':'todos';
-let filter='all',catF='';
+let filter='all',catF='',sortMode=ls('mgfp-sort')||'date';
 function saveLocal(){ls('mgfp-data',JSON.stringify(data));ls('mgfp-dirty',JSON.stringify(dirty))}
 const byId=id=>data.todos.find(x=>x.id===id);
 function touch(x){x.upd=Date.now();x.by=ME||'';dirty[x.id]=Date.now();saveLocal();schedSync()}
@@ -311,13 +338,16 @@ function bindHeader(root){root.querySelector('#langb').onclick=()=>{L=(L+1)%3;ls
 // ====== Pestaña To-dos ======
 function dueInfo(d){if(!d)return null;const td=today();if(d<td)return{c:'late',t:t('Venció|已过期|Overdue')+' '+fmtShort(d)};if(d===td)return{c:'today',t:t('Hoy|今天|Today')};if(d===addDays(td,1))return{c:'soon',t:t('Mañana|明天|Tomorrow')};return{c:'soon',t:fmtDay(d)}}
 const REP={w:'cada semana|每周|weekly',m:'cada mes|每月|monthly',y:'cada año|每年|yearly'};
-function visible(){return active().filter(x=>filter==='me'?x.who.includes(ME||'A'):filter==='other'?x.who.includes(OTHER()):true).filter(x=>!catF||x.cat===catF).sort((a,b)=>a.order-b.order)}
+function visible(){return active().filter(x=>filter==='me'?x.who.includes(ME||'A'):filter==='other'?x.who.includes(OTHER()):true).filter(x=>!catF||x.cat===catF).sort((a,b)=>sortMode==='date'?((a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:a.order-b.order):a.order-b.order)}
+function secOf(d){if(!d)return'none';const td=today();if(d<td)return'late';if(d===td)return'today';if(d===addDays(td,1))return'tom';if(d<=addDays(td,7))return'week';return'later'}
+const SECN={late:'Vencidos|已过期|Overdue',today:'Hoy|今天|Today',tom:'Mañana|明天|Tomorrow',week:'Próximos 7 días|未来 7 天|Next 7 days',later:'Más adelante|以后|Later',none:'Sin fecha|无日期|No date'};
+function listHTML(list){if(sortMode!=='date')return list.map(cardHTML).join('');let out='',cur=null;for(const x of list){const s=secOf(x.due);if(s!==cur){out+=`<p class="sec${s==='late'?' late':''}">${t(SECN[s])}</p>`;cur=s}out+=cardHTML(x)}return out}
 function cardHTML(x){
  const d=dueInfo(x.due),subs=x.subs||[],links=x.links||[];let ex=[];
  if(subs.length)ex.push(`${subs.filter(s=>s.d).length}/${subs.length} ${t('subtareas|子任务|subtasks')}`);
  if(links.length)ex.push(`${links.length} ${links.length>1?t('adjuntos|附件|attachments'):t('adjunto|附件|attachment')}`);
  if(x.rep)ex.push('↻ '+t(REP[x.rep]));
- return `<div class="card" data-id="${x.id}"><span class="hdl" aria-label="${t('Arrastrar para reordenar|拖动排序|Drag to reorder')}">${I.hdl}</span><button class="chk" aria-label="${t('Completar|完成|Complete')}"></button><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta">${d?`<span class="due ${d.c}">${d.t}</span>`:''}${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}${ex.map(e=>`<span class="ex">${esc(e)}</span>`).join('')}</div></div><span class="av" style="background:${COL[x.who]||COL.AC}" aria-label="${who(x.who)}">${x.who==='AC'?'A+C':x.who}</span></div>`;
+ return `<div class="card tint${sortMode==='date'?' nohdl':''}" style="${tcv(x.cat)}" data-id="${x.id}">${sortMode==='date'?'':`<span class="hdl" aria-label="${t('Arrastrar para reordenar|拖动排序|Drag to reorder')}">${I.hdl}</span>`}<button class="chk" aria-label="${t('Completar|完成|Complete')}"></button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta">${d?`<span class="due ${d.c}">${d.t}</span>`:''}${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}${ex.map(e=>`<span class="ex">${esc(e)}</span>`).join('')}</div></div><span class="av" style="background:${COL[x.who]||COL.AC}" aria-label="${who(x.who)}">${x.who==='AC'?'A+C':x.who}</span></div>`;
 }
 function statusLine(){
  if(!tok)return`<p class="status warn">${t('Solo en este móvil: falta la clave para compartir (Ajustes ⚙︎).|仅保存在此手机：缺少同步密钥（设置 ⚙︎）。|Only on this phone: the sharing key is missing (Settings ⚙︎).')}</p>`;
@@ -330,12 +360,13 @@ function renderTodos(){
  const v=$('#v-todos'),list=visible(),all=active(),nDone=data.todos.filter(x=>x.done&&!x.del).length,d=new Date();
  const catOpts=data.cats.map(c=>`<option value="${esc(c)}"${c===catF?' selected':''}>${esc(c)}</option>`).join('');
  v.innerHTML=`<div class="hd"><div><small>${fmtLong(today())}</small><h1>To-dos</h1></div><div class="hb">${langBtn()}<button class="ib" id="setb" aria-label="${t('Ajustes|设置|Settings')}">${I.gear}</button></div></div>${statusLine()}
- <div class="chips"><button class="chip${filter==='all'?' on':''}" data-f="all">${t('Todos|全部|All')} ${all.length}</button><button class="chip${filter==='me'?' on':''}" data-f="me">${t('Míos|我的|Mine')}</button><button class="chip${filter==='other'?' on':''}" data-f="other">${L===2?who(OTHER())+'’s':L===1?who(OTHER())+'的':'De '+who(OTHER())}</button><select class="chip${catF?' on':''}" id="catf" aria-label="${t('Categoría|类别|Category')}"><option value="">${t('Categoría|类别|Category')}</option>${catOpts}</select></div>
- <div id="list">${list.map(cardHTML).join('')||`<p class="empty">${all.length?t('Nada con este filtro.|此筛选下没有任务。|Nothing with this filter.'):t('No hay to-dos. Toca + para crear uno.|还没有任务，点 + 新建。|No to-dos yet. Tap + to add one.')}</p>`}</div>
+ <div class="chips"><button class="chip${filter==='all'?' on':''}" data-f="all">${t('Todos|全部|All')} ${all.length}</button><button class="chip${filter==='me'?' on':''}" data-f="me">${t('Míos|我的|Mine')}</button><button class="chip${filter==='other'?' on':''}" data-f="other">${L===2?who(OTHER())+'’s':L===1?who(OTHER())+'的':'De '+who(OTHER())}</button><select class="chip${catF?' on':''}" id="catf" aria-label="${t('Categoría|类别|Category')}"><option value="">${t('Categoría|类别|Category')}</option>${catOpts}</select><button class="chip" id="sortb">⇅ ${sortMode==='date'?t('Por fecha|按日期|By date'):t('Por prioridad|按优先级|By priority')}</button></div>
+ <div id="list">${listHTML(list)||`<p class="empty">${all.length?t('Nada con este filtro.|此筛选下没有任务。|Nothing with this filter.'):t('No hay to-dos. Toca + para crear uno.|还没有任务，点 + 新建。|No to-dos yet. Tap + to add one.')}</p>`}</div>
  ${nDone?`<button class="donel" id="doneb">✓ ${t('Hechos|已完成|Done')} (${nDone})</button>`:''}`;
  bindHeader(v);
  v.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;renderTodos()});
  v.querySelector('#catf').onchange=e=>{catF=e.target.value;renderTodos()};
+ v.querySelector('#sortb').onclick=()=>{sortMode=sortMode==='date'?'prio':'date';ls('mgfp-sort',sortMode);renderTodos();toast(sortMode==='date'?t('Ordenados por deadline|按截止日期排序|Sorted by deadline'):t('Por prioridad: arrastra desde ⋮⋮ para reordenar|按优先级：拖动 ⋮⋮ 排序|By priority: drag ⋮⋮ to reorder'))};
  const db=v.querySelector('#doneb');if(db)db.onclick=openDone;
 }
 $('#v-todos').addEventListener('click',e=>{
@@ -405,7 +436,7 @@ function openTodo(id,preset){
   <div class="grp">
    <div class="row"><span>${t('Responsable|负责人|Who')}</span><div class="seg">${['A','C','AC'].map(w=>`<button data-w="${w}" class="${d.who===w?'on':''}" style="${d.who===w?'background:'+COL[w]:''}">${who(w)}</button>`).join('')}</div></div>
    <div class="row col"><div class="rowi"><label for="dDue">Deadline</label><input type="date" id="dDue" value="${d.due}"></div><div class="quick"><button data-q="0">${t('Hoy|今天|Today')}</button><button data-q="1">+1 ${t('día|天|day')}</button><button data-q="7">+1 ${t('semana|周|week')}</button>${d.due?`<button data-q="x">${t('Quitar|清除|Clear')}</button>`:''}</div></div>
-   <div class="row"><label for="dCat">${t('Categoría|类别|Category')}</label><select id="dCat"><option value="">—</option>${cats.map(c=>`<option${c===d.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></div>
+   <div class="row col"><span>${t('Categoría|类别|Category')}</span><div class="catpick">${cats.map(c=>`<button data-c="${esc(c)}" class="${c===d.cat?'on':''}" style="${tcv(c)}">${catIcon(c)}${esc(c)}</button>`).join('')}</div></div>
    <div class="row"><label for="dRep">${t('Repetir|重复|Repeat')}</label><select id="dRep">${[['',t('Nunca|不重复|Never')],['w',t('Cada semana|每周|Every week')],['m',t('Cada mes|每月|Every month')],['y',t('Cada año|每年|Every year')]].map(([k,v])=>`<option value="${k}"${d.rep===k?' selected':''}>${v}</option>`).join('')}</select></div>
    <div class="row"><label for="dG">${t('Añadir a Google Calendar|添加到 Google 日历|Add to Google Calendar')}</label><input type="checkbox" class="sw" id="dG"${d.gcal?' checked':''}></div>
   </div>
@@ -429,7 +460,7 @@ function openTodo(id,preset){
   sh.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{d.who=b.dataset.w;draw()});
   sh.querySelector('#dDue').onchange=e=>{d.due=e.target.value;draw()};
   sh.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q;d.due=q==='x'?'':q==='0'?today():addDays(d.due&&d.due>=today()?d.due:today(),+q);draw()});
-  sh.querySelector('#dCat').onchange=e=>d.cat=e.target.value;
+  sh.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{d.cat=d.cat===b.dataset.c?'':b.dataset.c;draw()});
   sh.querySelector('#dRep').onchange=e=>d.rep=e.target.value;
   sh.querySelector('#dG').onchange=e=>{d.gcal=e.target.checked;draw()};
   sh.querySelectorAll('[data-sb]').forEach(b=>b.onclick=()=>{const s=d.subs.find(s=>s.id===b.dataset.sb);s.d=!s.d;draw()});
@@ -561,7 +592,7 @@ function renderCal(){
  ${calNote()}
  <div class="dlist"><h3>${fmtLong(selDay)}</h3>
  ${dayEv.map(e=>`<button class="dcard" style="width:100%;border:none;text-align:left" data-ev="${esc(e.id)}"><span class="bar" style="background:${e.color}"></span><div style="flex:1;min-width:0"><p style="font-weight:600">${esc(e.title)}</p><p class="s">${e.allDay?t('Todo el día|全天|All day'):fmtTime(e.st)+' – '+fmtTime(e.et)}${e.loc?' · '+esc(e.loc):''}</p></div></button>`).join('')}
- ${dayTd.map(x=>`<button class="dcard tododue" style="width:100%;text-align:left" data-td="${x.id}"><i class="dia" style="margin:0 3px"></i><div style="flex:1;min-width:0"><p style="font-weight:600">${esc(x.title)}</p><p class="s">Deadline to-do${x.cat?' · '+esc(x.cat):''} · ${who(x.who)}</p></div><span class="s" style="color:var(--acc);font-weight:600">${t('Abrir|打开|Open')} ›</span></button>`).join('')}
+ ${dayTd.map(x=>`<button class="dcard tododue" style="width:100%;text-align:left" data-td="${x.id}"><span class="cic" style="${tcv(x.cat)}">${catIcon(x.cat)}</span><div style="flex:1;min-width:0"><p style="font-weight:600">${esc(x.title)}</p><p class="s">Deadline to-do${x.cat?' · '+esc(x.cat):''} · ${who(x.who)}</p></div><span class="s" style="color:var(--acc);font-weight:600">${t('Abrir|打开|Open')} ›</span></button>`).join('')}
  ${!dayEv.length&&!dayTd.length?`<p class="empty" style="padding:16px">${t('Nada este día.|这天没有安排。|Nothing this day.')}</p>`:''}</div>`;
  bindHeader(v);
  v.querySelector('#pm').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderCal();loadMonth()};
@@ -624,8 +655,8 @@ function openSettings(){
   ${cals.map(c=>`<div class="row"><label for="cv-${esc(c.id)}" style="display:flex;align-items:center;gap:8px;min-width:0"><i class="dot" style="background:${calColor(c)};flex:none"></i><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.primary?t('Mi calendario|我的日历|My calendar'):c.name)}</span></label><input type="checkbox" class="sw" data-cv="${esc(c.id)}" id="cv-${esc(c.id)}"${hiddenCals.includes(c.id)?'':' checked'}></div>`).join('')}
  </div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
- <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v2</p>`;
+ <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
+ <p class="hint" style="margin-top:4px">MG Family Planner · v3</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
