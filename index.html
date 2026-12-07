@@ -179,6 +179,12 @@ textarea.notes{width:100%;border:none;outline:none;resize:vertical;min-height:70
 .btn2{height:40px;border:none;border-radius:10px;background:var(--ink);color:#fff;font-weight:600;padding:0 16px;font-size:14px}
 .btn3{height:40px;border:1px solid #BFCDDD;border-radius:10px;background:#fff;color:var(--ink);padding:0 14px;font-size:14px}
 .tododue{border:1px dashed #9DB0C6;background:var(--soft)}
+#cele{position:fixed;inset:0;z-index:70;pointer-events:none;display:flex;align-items:center;justify-content:center}
+#cele canvas{position:absolute;inset:0;width:100%;height:100%}
+#cele .msg{position:relative;font:900 44px/1.1 "PingFang SC","Noto Sans SC",-apple-system,system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#2F7D5B,#2C5A8C);padding:18px 26px 20px;border-radius:26px;box-shadow:0 18px 40px rgba(31,53,80,.35),inset 0 2px 0 rgba(255,255,255,.25);text-align:center;letter-spacing:1px;animation:celePop 1.9s cubic-bezier(.2,.9,.3,1.25) forwards}
+#cele .msg small{display:block;font-size:30px;margin-bottom:4px}
+@keyframes celePop{0%{transform:scale(.2) rotate(-12deg);opacity:0}14%{transform:scale(1.18) rotate(4deg);opacity:1}24%{transform:scale(.94) rotate(-2deg)}34%{transform:scale(1.04) rotate(0)}44%,80%{transform:scale(1) translateY(0);opacity:1}100%{transform:scale(.9) translateY(-30px);opacity:0}}
+@media (prefers-reduced-motion:reduce){#cele .msg{animation:celeFade 1.6s forwards}@keyframes celeFade{0%,100%{opacity:0}15%,80%{opacity:1}}}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:all .25s;z-index:60;max-width:92vw;width:max-content}
 #toast.in{opacity:1;transform:translateX(-50%);pointer-events:auto}
 #toast button{border:none;background:none;color:#9FD3B8;font-weight:700;padding:4px}
@@ -454,8 +460,38 @@ function uncompleteTodo(id){
  const x=byId(id);if(!x)return;x.done=0;touch(x);render();syncMirrors();
  toast(t('Vuelve a «Pendientes»|已恢复为待办|Back in «Pending»'),t('Deshacer|撤销|Undo'),()=>{x.done=Date.now();touch(x);render()});
 }
+// ====== Celebración al completar: confeti, «你太牛逼了» y sonido ======
+const SND_FILE='celebra.m4a'; // el sonido propio (si no está, suena un «ta-da» hecho con Web Audio)
+let actx=null,sndBuf=null,sndTried=false;
+const sndOn=()=>ls('mgfp-snd')!=='0';
+function audio(){if(!actx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;actx=new C()}if(actx.state==='suspended')actx.resume().catch(()=>{});return actx}
+async function loadSnd(){if(sndTried)return;sndTried=true;try{const c=audio();if(!c)return;const r=await fetch(SND_FILE);if(!r.ok)return;const b=await r.arrayBuffer();sndBuf=await new Promise((ok,ko)=>c.decodeAudioData(b,ok,ko))}catch(_){sndBuf=null}}
+// iPhone: el audio solo arranca dentro de un toque; el primer toque lo desbloquea y carga el sonido
+addEventListener('touchend',()=>{if(!sndOn())return;const c=audio();if(!c)return;try{const s=c.createBufferSource();s.buffer=c.createBuffer(1,1,22050);s.connect(c.destination);s.start(0)}catch(_){}loadSnd()},{capture:true,passive:true});
+addEventListener('click',()=>{if(sndOn())loadSnd()},{capture:true,passive:true});
+function tada(c){const t=c.currentTime+.02,g=c.createGain();g.gain.value=.22;g.connect(c.destination);
+ [[523.25,0,.12],[659.25,.11,.12],[783.99,.22,.12],[1046.5,.33,.55]].forEach(([f,at,d])=>{[0,7].forEach(det=>{const o=c.createOscillator(),e=c.createGain();o.type='triangle';o.frequency.value=f;o.detune.value=det;e.gain.setValueAtTime(.0001,t+at);e.gain.linearRampToValueAtTime(.5,t+at+.015);e.gain.exponentialRampToValueAtTime(.0001,t+at+d);o.connect(e).connect(g);o.start(t+at);o.stop(t+at+d+.05)})})}
+function playCele(){if(!sndOn())return;const c=audio();if(!c)return;try{if(sndBuf){const s=c.createBufferSource(),g=c.createGain();g.gain.value=1;s.buffer=sndBuf;s.connect(g).connect(c.destination);s.start()}else{tada(c);loadSnd()}}catch(_){}}
+function celebrate(from){
+ playCele();
+ $('#cele')&&$('#cele').remove();
+ const w=document.createElement('div');w.id='cele';w.innerHTML='<canvas></canvas><div class="msg"><small>🎉</small>你太牛逼了</div>';document.body.appendChild(w);
+ const cv=w.querySelector('canvas'),dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const C=['#2F7D5B','#2F6DB5','#B5541F','#D4537E','#E6CF8F','#6964a0','#4d7790','#F2B134'];
+ let ox=W/2,oy=H/2;if(from){const r=from.getBoundingClientRect();ox=r.left+r.width/2;oy=r.top+r.height/2}
+ const P=[];const add=(x,y,n,sp,up)=>{for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=sp*(.35+Math.random());P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-up,r:Math.random()*Math.PI,vr:(Math.random()-.5)*.4,w:5+Math.random()*6,h:8+Math.random()*8,c:C[i%C.length],s:Math.random()<.25})}};
+ if(!reduce){add(ox,oy,90,9,6);add(W*.2,-10,40,3,-2);add(W*.8,-10,40,3,-2);setTimeout(()=>add(W/2,H*.42,70,11,4),180)}
+ const t0=performance.now();
+ (function f(now){const el=now-t0;g.clearRect(0,0,W,H);
+  for(const p of P){p.vy+=.28;p.vx*=.985;p.vy*=.985;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;g.save();g.globalAlpha=Math.max(0,Math.min(1,(2300-el)/500));g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;
+   if(p.s){g.beginPath();g.arc(0,0,p.w/2,0,7);g.fill()}else g.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.r*1.7)));g.restore()}
+  if(el<2300)requestAnimationFrame(f);else w.remove()})(t0);
+ try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}
+}
 function completeTodo(id,btn){
  const x=byId(id);if(!x)return;
+ celebrate(btn);
  if(btn){btn.classList.add('on');btn.innerHTML=I.chk;btn.closest('.card').classList.add('fading')}
  setTimeout(()=>{
   x.done=Date.now();touch(x);let clone=null;
@@ -796,6 +832,7 @@ function openSettings(){
  const html=`<div class="shtop"><span></span><button class="tb strong" id="sx">${t('Listo|完成|Done')}</button></div><h2 style="margin:0 0 14px;font-size:22px">${t('Ajustes|设置|Settings')}</h2>
  <div class="grp">
   <div class="row"><span>${t('¿Quién eres?|你是谁？|Who are you?')}</span><div class="seg">${['A','C'].map(w=>`<button data-me="${w}" class="${ME===w?'on':''}" style="${ME===w?'background:'+COL[w]:''}">${who(w)}</button>`).join('')}</div></div>
+  <div class="row"><label for="snd">${t('Sonido al completar una tarea|完成任务时的声音|Sound when completing a task')}</label><input type="checkbox" class="sw" id="snd"${sndOn()?' checked':''}></div>
   <div class="row"><span>${t('Idioma|语言|Language')}</span><div class="seg">${['Español','中文','English'].map((n,i)=>`<button data-l="${i}" class="${L===i?'on':''}" style="${L===i?'background:var(--ink)':''}">${n}</button>`).join('')}</div></div>
  </div>
  <p class="lbl">${t('Compartir to-dos|同步任务|Sharing to-dos')}</p>
@@ -810,7 +847,7 @@ function openSettings(){
  <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v8</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v9</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
@@ -823,6 +860,7 @@ function openSettings(){
   if(g('#gd'))g('#gd').onclick=()=>{gDisconnect();openSettings()};
   g('#cid').onclick=()=>{askCID();openSettings()};
   g('#pv').onclick=previewPush;
+  g('#snd').onchange=e=>{ls('mgfp-snd',e.target.checked?null:'0');if(e.target.checked){loadSnd();playCele()}};
   g('#pn').onchange=async e=>{const on=e.target.checked;e.target.disabled=true;
    try{if(on){await enablePush();toast(t('Listo: mañana a las 8:30 recibirás el primer aviso.|好了：明天 8:30 会收到第一条通知。|Done: you’ll get the first note tomorrow at 8:30.'))}else{await disablePush();toast(t('Aviso diario desactivado.|已关闭每日通知。|Daily notification off.'))}}
    catch(err){if(on){ls('mgfp-push',null)}alert(err.message==='perm'?t('Sin permiso para avisos. Si no salió la pregunta, actívalos en Ajustes del iPhone → Notificaciones → MG Planner.|没有通知权限。请在 iPhone 设置 → 通知 → MG Planner 中开启。|No permission for notifications. Turn them on in iPhone Settings → Notifications → MG Planner.'):err.message==='clave'?t('Hace falta la clave para compartir con permiso de escritura.|需要有写入权限的同步密钥。|The sharing key with write access is needed.'):t('No se ha podido guardar. ¿Hay conexión?|保存失败，有网络吗？|Couldn’t save. Are you online?'))}
