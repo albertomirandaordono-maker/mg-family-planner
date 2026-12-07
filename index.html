@@ -68,7 +68,17 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 .donel{margin:14px 20px;border:none;background:none;color:var(--acc);font-weight:600;font-size:14px;padding:8px 0}
 .fab{position:fixed;right:max(20px,calc(50vw - 300px));bottom:calc(env(safe-area-inset-bottom) + 96px);width:58px;height:58px;border-radius:50%;border:none;background:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(31,53,80,.32);z-index:10}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(246,249,252,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 0 calc(env(safe-area-inset-bottom) + 8px)}
-nav button{border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#6B7D92;min-width:90px;padding:4px}
+nav button{border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#6B7D92;min-width:80px;padding:4px}
+.bcard{width:100%;border:none;text-align:left;background:var(--card);border-radius:14px;padding:12px;display:flex;align-items:center;gap:12px}
+.bcard.now{background:color-mix(in srgb,#D4537E 12%,#fff);box-shadow:inset 0 0 0 1.5px #D4537E}
+.bav{flex:none;width:42px;height:42px;border-radius:50%;color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center}
+.bcd{flex:none;text-align:right;font-size:12px;color:var(--mut);line-height:1.25}
+.bcd b{display:block;font-size:17px;color:var(--ink)}
+.bcard.now .bcd b{color:#B23A64}
+#blist{display:flex;flex-direction:column;gap:8px;padding:4px 16px 0}
+.bsel{display:flex;gap:6px;max-width:64%}
+.bsel select,.bsel input{border:none;background:var(--chip);border-radius:8px;height:34px;padding:0 8px;font-size:14px;color:var(--ink);min-width:0}
+.bsel input{width:78px}
 nav button.on{color:var(--ink);font-weight:600}
 /* sheet */
 #ov{position:fixed;inset:0;z-index:50;background:rgba(31,53,80,.38);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}
@@ -158,11 +168,13 @@ textarea.notes{width:100%;border:none;outline:none;resize:vertical;min-height:70
 <main>
 <section id="v-todos"></section>
 <section id="v-cal" hidden></section>
+<section id="v-bd" hidden></section>
 </main>
 <button class="fab" id="fab" aria-label="Nuevo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
 <nav>
 <button id="tab-todos" class="on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l2 2 3-3"/><line x1="12" y1="7" x2="20" y2="7"/><path d="M4 16l2 2 3-3"/><line x1="12" y1="17" x2="20" y2="17"/></svg><span>To-dos</span></button>
 <button id="tab-cal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg><span></span></button>
+<button id="tab-bd"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/></svg><span></span></button>
 </nav>
 <div id="ov" hidden><div id="sh" role="dialog" aria-modal="true"></div></div>
 <div id="toast"><span id="toastm"></span><button id="toastb"></button></div>
@@ -222,11 +234,12 @@ const who=w=>w==='A'?'Alberto':w==='C'?'Chloe':t('Ambos|两人|Both');
 let ME=ls('mgfp-me')||'';
 const OTHER=()=>ME==='C'?'A':'C';
 let data;try{data=JSON.parse(ls('mgfp-data'))}catch(_){}
-if(!data||!Array.isArray(data.todos))data={v:1,cats:DEFAULT_CATS.slice(),catsUpd:0,todos:[]};
+if(!data||!Array.isArray(data.todos))data={v:1,cats:DEFAULT_CATS.slice(),catsUpd:0,todos:[],bdays:[]};
+if(!Array.isArray(data.bdays))data.bdays=[];
 let dirty;try{dirty=JSON.parse(ls('mgfp-dirty'))||{}}catch(_){dirty={}}
 let tok=ls('mgfp-token')||'';
 {const m=location.hash.match(/clave=([^&]+)/);if(m){tok=decodeURIComponent(m[1]).trim();ls('mgfp-token',tok);history.replaceState(null,'',location.pathname+'#todos')}}
-let tab=location.hash==='#cal'?'cal':'todos';
+let tab=location.hash==='#cal'?'cal':location.hash==='#cumple'?'bd':'todos';
 let filter='all',catF='',sortMode=ls('mgfp-sort')||'date';
 function saveLocal(){ls('mgfp-data',JSON.stringify(data));ls('mgfp-dirty',JSON.stringify(dirty))}
 const byId=id=>data.todos.find(x=>x.id===id);
@@ -240,13 +253,15 @@ function dec(b){const bin=atob(b.replace(/\n/g,''));const u=new Uint8Array(bin.l
 function gh(path,opt={}){return fetch(API+path,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json',...(opt.headers||{})}})}
 let syncing=false,again=false,lastErr='',lastOk=0,syncT=null;
 function schedSync(){clearTimeout(syncT);syncT=setTimeout(sync,700)}
+function mergeList(rl,ll){
+ const m=new Map((rl||[]).map(x=>[x.id,x]));
+ for(const x of ll||[]){if(dirty[x.id]){const r=m.get(x.id);if(!r||(x.upd||0)>=(r.upd||0))m.set(x.id,x)}}
+ const old=Date.now()-60*864e5;return [...m.values()].filter(x=>!(x.del&&(x.upd||0)<old));
+}
 function merge(remote){
- const m=new Map((remote.todos||[]).map(x=>[x.id,x]));
- for(const x of data.todos){if(dirty[x.id]){const r=m.get(x.id);if(!r||(x.upd||0)>=(r.upd||0))m.set(x.id,x)}}
  let cats=remote.cats||DEFAULT_CATS.slice(),catsUpd=remote.catsUpd||0;
  if(dirty.cats&&(data.catsUpd||0)>=catsUpd){cats=data.cats;catsUpd=data.catsUpd}
- const old=Date.now()-60*864e5;
- return {v:1,cats,catsUpd,todos:[...m.values()].filter(x=>!(x.del&&(x.upd||0)<old))};
+ return {v:1,cats,catsUpd,todos:mergeList(remote.todos,data.todos),bdays:mergeList(remote.bdays,data.bdays)};
 }
 async function sync(){
  if(!tok){render();return}
@@ -544,6 +559,20 @@ async function syncMirrors(){
     x.gev=null;touch(x);changed=true;
    }
   }
+  for(const b of data.bdays){
+   const want=b.gcal&&!b.del,ev=b.gev,key=b.name+'|'+b.md;
+   if(ev&&ev.cal!==myEmail())continue;
+   if(want&&(!ev||ev.key!==key)){
+    const st=bdayDate(b,new Date().getFullYear());
+    const body={summary:'🎂 '+b.name,start:{date:st},end:{date:addDays(st,1)},recurrence:['RRULE:FREQ=YEARLY'],description:'MG Family Planner',transparency:'transparent',extendedProperties:{private:{mgfp:b.id}},reminders:{useDefault:false,overrides:[{method:'popup',minutes:900}]}};
+    let r;try{r=ev?await gapi('calendars/primary/events/'+encodeURIComponent(ev.id),{method:'PATCH',body:JSON.stringify(body)}):null}catch(e){if(e.message==='gauth')throw e;r=null}
+    if(!r)r=await gapi('calendars/primary/events',{method:'POST',body:JSON.stringify(body)});
+    b.gev={id:r.id,cal:myEmail(),key};touch(b);changed=true;
+   }else if(!want&&ev){
+    try{await gapi('calendars/primary/events/'+encodeURIComponent(ev.id),{method:'DELETE'})}catch(e){if(e.message==='gauth')throw e}
+    b.gev=null;touch(b);changed=true;
+   }
+  }
  }catch(_){}
  mirroring=false;if(changed)render();
 }
@@ -580,12 +609,13 @@ function renderCal(){
  const v=$('#v-cal');if(tab!=='cal')return;
  const{start,n}=gridRange(),td=today(),m=calM.getMonth();
  const dues={};active().forEach(x=>{if(x.due)(dues[x.due]=dues[x.due]||[]).push(x)});
+ const bdOn=s=>activeB().filter(b=>bdayDate(b,+s.slice(0,4))===s);
  let cells='';
  for(let i=0;i<n;i++){const d=new Date(start);d.setDate(start.getDate()+i);const s=ymd(d);const cols=[...new Set(evsOn(s).map(e=>e.color))].slice(0,3);
-  cells+=`<button class="day${d.getMonth()!==m?' out':''}${s===td?' td':''}${s===selDay?' sel':''}" data-d="${s}" aria-label="${fmtLong(s)}"><span class="n">${d.getDate()}</span><span class="dots">${cols.map(c=>`<i style="background:${c}"></i>`).join('')}${dues[s]?'<b></b>':''}</span></button>`}
+  cells+=`<button class="day${d.getMonth()!==m?' out':''}${s===td?' td':''}${s===selDay?' sel':''}" data-d="${s}" aria-label="${fmtLong(s)}"><span class="n">${d.getDate()}</span><span class="dots">${cols.map(c=>`<i style="background:${c}"></i>`).join('')}${dues[s]?'<b></b>':''}${bdOn(s).length?`<i style="background:${BDC}"></i>`:''}</span></button>`}
  const pc=cals.find(c=>c.primary),pt=cals.find(isPartner);
- const legend=`<div class="legend">${pc?`<span><i class="dot" style="background:${calColor(pc)}"></i>${who(ME||'A')}</span>`:''}${pt?`<span><i class="dot" style="background:${calColor(pt)}"></i>${esc(who(OTHER()))}</span>`:''}<span><i class="dia"></i>Deadline to-do</span>${evLoading?`<span>${t('Cargando…|加载中…|Loading…')}</span>`:''}</div>`;
- const dayEv=evsOn(selDay),dayTd=dues[selDay]||[];
+ const legend=`<div class="legend">${pc?`<span><i class="dot" style="background:${calColor(pc)}"></i>${who(ME||'A')}</span>`:''}${pt?`<span><i class="dot" style="background:${calColor(pt)}"></i>${esc(who(OTHER()))}</span>`:''}<span><i class="dia"></i>Deadline to-do</span><span><i class="dot" style="background:${BDC}"></i>${t('Cumpleaños|生日|Birthdays')}</span>${evLoading?`<span>${t('Cargando…|加载中…|Loading…')}</span>`:''}</div>`;
+ const dayEv=evsOn(selDay),dayTd=dues[selDay]||[],dayBd=bdOn(selDay);
  v.innerHTML=`<div class="hd"><div><small>${calM.getFullYear()}</small><h1>${t(MONL[m])}</h1></div><div class="hb"><button class="ib" id="pm" aria-label="${t('Mes anterior|上个月|Previous month')}">‹</button><button class="ib" id="nm" aria-label="${t('Mes siguiente|下个月|Next month')}">›</button><button class="ib" id="setb" aria-label="${t('Ajustes|设置|Settings')}">${I.gear}</button></div></div>
  <span hidden>${langBtn()}</span>${legend}
  <div class="month"><div class="wk">${[1,2,3,4,5,6,0].map(i=>`<span>${t(WD[i]).slice(0,L===1?2:1)}</span>`).join('')}</div><div class="grid">${cells}</div></div>
@@ -593,11 +623,13 @@ function renderCal(){
  <div class="dlist"><h3>${fmtLong(selDay)}</h3>
  ${dayEv.map(e=>`<button class="dcard" style="width:100%;border:none;text-align:left" data-ev="${esc(e.id)}"><span class="bar" style="background:${e.color}"></span><div style="flex:1;min-width:0"><p style="font-weight:600">${esc(e.title)}</p><p class="s">${e.allDay?t('Todo el día|全天|All day'):fmtTime(e.st)+' – '+fmtTime(e.et)}${e.loc?' · '+esc(e.loc):''}</p></div></button>`).join('')}
  ${dayTd.map(x=>`<button class="dcard tododue" style="width:100%;text-align:left" data-td="${x.id}"><span class="cic" style="${tcv(x.cat)}">${catIcon(x.cat)}</span><div style="flex:1;min-width:0"><p style="font-weight:600">${esc(x.title)}</p><p class="s">Deadline to-do${x.cat?' · '+esc(x.cat):''} · ${who(x.who)}</p></div><span class="s" style="color:var(--acc);font-weight:600">${t('Abrir|打开|Open')} ›</span></button>`).join('')}
- ${!dayEv.length&&!dayTd.length?`<p class="empty" style="padding:16px">${t('Nada este día.|这天没有安排。|Nothing this day.')}</p>`:''}</div>`;
+ ${dayBd.map(b=>bcardHTML(b,selDay)).join('')}
+ ${!dayEv.length&&!dayTd.length&&!dayBd.length?`<p class="empty" style="padding:16px">${t('Nada este día.|这天没有安排。|Nothing this day.')}</p>`:''}</div>`;
  bindHeader(v);
  v.querySelector('#pm').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderCal();loadMonth()};
  v.querySelector('#nm').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal();loadMonth()};
  v.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{selDay=b.dataset.d;renderCal()});
+ v.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>openBday(b.dataset.bd));
  v.querySelectorAll('[data-td]').forEach(b=>b.onclick=()=>openTodo(b.dataset.td));
  v.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>openEvent(dayEv.find(e=>e.id===b.dataset.ev)));
  const q=id=>v.querySelector(id);if(q('#cidb'))q('#cidb').onclick=askCID;if(q('#gcb'))q('#gcb').onclick=gConnect;if(q('#grb'))q('#grb').onclick=()=>loadMonth(true);
@@ -656,7 +688,7 @@ function openSettings(){
  </div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v3</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v4</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
@@ -683,18 +715,83 @@ function askMe(){
  },()=>{});
 }
 
+// ====== Pestaña Cumpleaños ======
+const BDC='#D4537E';
+const BPAL=['#4f6f93','#6964a0','#a65d6e','#a3577f','#4d7790','#b0741c','#4a7d77','#86689b'];
+const isLeap=y=>(y%4===0&&y%100!==0)||y%400===0;
+function bdayDate(b,y){let md=b.md;if(md==='02-29'&&!isLeap(y))md='02-28';return y+'-'+md}
+function nextB(b){const td=today(),y=+td.slice(0,4);let s=bdayDate(b,y);if(s<td)s=bdayDate(b,y+1);return s}
+const daysTo=s=>Math.round((parseD(s)-parseD(today()))/864e5);
+const activeB=()=>(data.bdays||[]).filter(b=>!b.del);
+const initials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const bcol=n=>{let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return BPAL[h%BPAL.length]};
+function bcardHTML(b,s){
+ const n=daysTo(s),age=b.year?(+s.slice(0,4))-(+b.year):null;
+ const cd=n===0?`<b>${t('¡Hoy!|今天！|Today!')}</b>`:n===1?`<b>${t('Mañana|明天|Tomorrow')}</b>`:n>0?`${t('en|还有|in')}<b>${n} ${t('días|天|days')}</b>`:'';
+ return `<button class="bcard${n===0?' now':''}" data-bd="${b.id}"><span class="bav" style="background:${bcol(b.name)}">${esc(initials(b.name))}</span><span style="flex:1;min-width:0"><span style="display:block;font-weight:600;font-size:15px">${esc(b.name)}</span><span style="display:block;font-size:12px;color:var(--mut);margin-top:2px">${fmtDay(s)}${age!=null&&age>0?' · '+(L===1?age+'岁':L===2?'turns '+age:'cumple '+age):''}</span></span><span class="bcd">${cd}</span></button>`;
+}
+function renderBdays(){
+ const v=$('#v-bd'),list=activeB().map(b=>({b,s:nextB(b)})).sort((x,y)=>x.s<y.s?-1:x.s>y.s?1:x.b.name.localeCompare(y.b.name));
+ let out='',cur=null;
+ for(const {b,s} of list){const n=daysTo(s);const sec=n===0?'h':n<=30?'p':s.slice(0,7);
+  if(sec!==cur){const d=parseD(s);out+=`<p class="sec">${sec==='h'?t('Hoy|今天|Today'):sec==='p'?t('Próximos 30 días|未来 30 天|Next 30 days'):t(MONL[d.getMonth()])+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():'')}</p>`;cur=sec}
+  out+=bcardHTML(b,s)}
+ v.innerHTML=`<div class="hd"><div><small>${list.length} ${t('personas|人|people')}</small><h1>${t('Cumpleaños|生日|Birthdays')}</h1></div><div class="hb">${langBtn()}<button class="ib" id="setb" aria-label="${t('Ajustes|设置|Settings')}">${I.gear}</button></div></div>${statusLine()}
+ <div id="blist">${out||`<p class="empty">${t('No hay cumpleaños. Toca + para añadir uno.|还没有生日，点 + 添加。|No birthdays yet. Tap + to add one.')}</p>`}</div>`;
+ bindHeader(v);
+ v.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>openBday(b.dataset.bd));
+}
+function openBday(id){
+ const ex=id?(data.bdays||[]).find(b=>b.id===id):null;
+ const d=ex?JSON.parse(JSON.stringify(ex)):{id:uid(),name:'',md:'',year:'',notes:'',gcal:false,gev:null,del:false};
+ const orig=JSON.stringify(d);
+ const tryClose=()=>{if(JSON.stringify(d)!==orig&&!confirm(t('¿Salir sin guardar los cambios?|不保存就退出？|Leave without saving?')))return;closeSheet()};
+ const [mm,dd]=d.md?d.md.split('-'):['',''];
+ const html=`<div class="shtop"><button class="tb" id="bx">${t('Cerrar|关闭|Close')}</button><button class="tb strong" id="bs">${t('Guardar|保存|Save')}</button></div>
+ <textarea class="ttl" id="bn" rows="1" placeholder="${t('Nombre|姓名|Name')}">${esc(d.name)}</textarea>
+ <div class="grp">
+  <div class="row"><span>${t('Fecha|日期|Date')}</span><span class="bsel"><select id="bdd" aria-label="${t('Día|日|Day')}"><option value="">${t('Día|日|Day')}</option>${Array.from({length:31},(_,i)=>`<option value="${pad(i+1)}"${pad(i+1)===dd?' selected':''}>${i+1}</option>`).join('')}</select><select id="bmm" aria-label="${t('Mes|月|Month')}"><option value="">${t('Mes|月|Month')}</option>${MONL.map((m,i)=>`<option value="${pad(i+1)}"${pad(i+1)===mm?' selected':''}>${t(m)}</option>`).join('')}</select></span></div>
+  <div class="row"><label for="by">${t('Año de nacimiento|出生年份|Birth year')}</label><span class="bsel"><input id="by" inputmode="numeric" maxlength="4" placeholder="${t('opcional|可选|optional')}" value="${esc(d.year)}"></span></div>
+  <div class="row"><label for="bg">${t('Recordar en Google Calendar|添加到 Google 日历提醒|Remind in Google Calendar')}</label><input type="checkbox" class="sw" id="bg"${d.gcal?' checked':''}></div>
+ </div>
+ <p class="hint">${t('Con el año, la app calcula cuántos cumple. En Google Calendar se crea cada año, con aviso el día antes a las 9:00.|填写年份可计算年龄。Google 日历中每年重复，前一天 9:00 提醒。|With the year, the app shows the age. In Google Calendar it repeats yearly, with a reminder the day before at 9:00.')}</p>
+ <p class="lbl">${t('Notas e ideas de regalo|备注和礼物想法|Notes & gift ideas')}</p>
+ <div class="grp"><textarea class="notes" id="bno" placeholder="…">${esc(d.notes)}</textarea></div>
+ ${ex?`<button class="danger" id="bdel">${t('Eliminar cumpleaños|删除生日|Delete birthday')}</button>`:''}`;
+ openSheet(html,sh=>{
+  const g=q=>sh.querySelector(q);
+  const ta=g('#bn');const fit=()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'};fit();if(!ex)setTimeout(()=>ta.focus(),250);
+  ta.oninput=()=>{d.name=ta.value.replace(/\n/g,' ');fit()};
+  const md=()=>{d.md=g('#bmm').value&&g('#bdd').value?g('#bmm').value+'-'+g('#bdd').value:''};
+  g('#bdd').onchange=md;g('#bmm').onchange=md;
+  g('#by').oninput=e=>{d.year=e.target.value.replace(/\D/g,'').slice(0,4)};
+  g('#bg').onchange=e=>d.gcal=e.target.checked;
+  g('#bno').oninput=e=>d.notes=e.target.value;
+  g('#bx').onclick=tryClose;
+  g('#bs').onclick=()=>{
+   d.name=d.name.trim();if(!d.name){alert(t('Escribe un nombre.|请输入姓名。|Write a name.'));return}
+   if(!d.md){alert(t('Elige el día y el mes.|请选择日期和月份。|Pick the day and month.'));return}
+   const [M,D]=d.md.split('-').map(Number);if(D>new Date(2024,M,0).getDate()){alert(t('Esa fecha no existe.|日期无效。|That date doesn’t exist.'));return}
+   if(d.year&&(d.year.length!==4||+d.year>new Date().getFullYear())){alert(t('El año no es válido.|年份无效。|Invalid year.'));return}
+   if(ex){Object.assign(ex,d);touch(ex)}else{data.bdays.push(d);touch(d)}
+   closeSheet();render();syncMirrors();toast(t('Guardado|已保存|Saved'));
+  };
+  if(g('#bdel'))g('#bdel').onclick=()=>{if(!confirm(t('¿Eliminar este cumpleaños?|删除这个生日？|Delete this birthday?')))return;ex.del=true;touch(ex);closeSheet();render();syncMirrors()};
+ },tryClose);
+}
+
 // ====== Navegación ======
-function setTab(x){tab=x;history.replaceState(null,'',location.pathname+'#'+x);render();scrollTo(0,0);if(x==='cal')loadMonth()}
+function setTab(x){tab=x;history.replaceState(null,'',location.pathname+'#'+(x==='bd'?'cumple':x));render();scrollTo(0,0);if(x==='cal')loadMonth()}
 $('#tab-todos').onclick=()=>setTab('todos');
 $('#tab-cal').onclick=()=>setTab('cal');
-$('#fab').onclick=()=>{if(tab==='cal'){if(!gOk()){openTodo(null,{due:selDay});return}openEvent(null)}else openTodo(null,{cat:catF})};
+$('#tab-bd').onclick=()=>setTab('bd');
+$('#fab').onclick=()=>{if(tab==='bd'){openBday(null);return}if(tab==='cal'){if(!gOk()){openTodo(null,{due:selDay});return}openEvent(null)}else openTodo(null,{cat:catF})};
 function render(){
  document.documentElement.lang=['es','zh','en'][L];
- $('#v-todos').hidden=tab!=='todos';$('#v-cal').hidden=tab!=='cal';
- $('#tab-todos').classList.toggle('on',tab==='todos');$('#tab-cal').classList.toggle('on',tab==='cal');
- $('#tab-cal span').textContent=t('Calendario|日历|Calendar');
- $('#fab').setAttribute('aria-label',tab==='cal'?t('Nuevo evento|新日程|New event'):t('Nuevo to-do|新任务|New to-do'));
- if(tab==='todos')renderTodos();else renderCal();
+ for(const k of ['todos','cal','bd']){$('#v-'+k).hidden=tab!==k;$('#tab-'+k).classList.toggle('on',tab===k)}
+ $('#tab-cal span').textContent=t('Calendario|日历|Calendar');$('#tab-bd span').textContent=t('Cumpleaños|生日|Birthdays');
+ $('#fab').setAttribute('aria-label',tab==='cal'?t('Nuevo evento|新日程|New event'):tab==='bd'?t('Nuevo cumpleaños|新生日|New birthday'):t('Nuevo to-do|新任务|New to-do'));
+ if(tab==='todos')renderTodos();else if(tab==='bd')renderBdays();else renderCal();
 }
 // Arranque
 render();sync();
