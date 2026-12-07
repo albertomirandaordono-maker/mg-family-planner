@@ -214,6 +214,7 @@ textarea.notes{width:100%;border:none;outline:none;resize:vertical;min-height:70
 <div id="toast"><span id="toastm"></span><button id="toastb"></button></div>
 <div id="docv" hidden><div class="bar2"><button id="docvx"></button><span id="docvt"></span><button id="docvs"></button></div><div id="docvp"></div></div>
 <input type="file" id="filein" accept="application/pdf,image/*" hidden>
+<input type="file" id="sndfile" accept="audio/*,video/mp4,video/quicktime,.mp4,.mov,.m4a,.mp3,.wav,.aac" hidden>
 <script>
 'use strict';
 // ====== Configuración ======
@@ -461,17 +462,91 @@ function uncompleteTodo(id){
  toast(t('Vuelve a «Pendientes»|已恢复为待办|Back in «Pending»'),t('Deshacer|撤销|Undo'),()=>{x.done=Date.now();touch(x);render()});
 }
 // ====== Celebración al completar: confeti, «你太牛逼了» y sonido ======
-const SND_FILE='celebra.m4a'; // el sonido propio (si no está, suena un «ta-da» hecho con Web Audio)
-let actx=null,sndBuf=null,sndTried=false;
+// Sonidos: modelos hechos con Web Audio o el audio propio de cada móvil (guardado en IndexedDB, solo en este móvil)
+let actx=null,ownBuf=null;
 const sndOn=()=>ls('mgfp-snd')!=='0';
+const sndModel=()=>ls('mgfp-snd-model')||'tada';
 function audio(){if(!actx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;actx=new C()}if(actx.state==='suspended')actx.resume().catch(()=>{});return actx}
-async function loadSnd(){if(sndTried)return;sndTried=true;try{const c=audio();if(!c)return;const r=await fetch(SND_FILE);if(!r.ok)return;const b=await r.arrayBuffer();sndBuf=await new Promise((ok,ko)=>c.decodeAudioData(b,ok,ko))}catch(_){sndBuf=null}}
-// iPhone: el audio solo arranca dentro de un toque; el primer toque lo desbloquea y carga el sonido
-addEventListener('touchend',()=>{if(!sndOn())return;const c=audio();if(!c)return;try{const s=c.createBufferSource();s.buffer=c.createBuffer(1,1,22050);s.connect(c.destination);s.start(0)}catch(_){}loadSnd()},{capture:true,passive:true});
-addEventListener('click',()=>{if(sndOn())loadSnd()},{capture:true,passive:true});
-function tada(c){const t=c.currentTime+.02,g=c.createGain();g.gain.value=.22;g.connect(c.destination);
- [[523.25,0,.12],[659.25,.11,.12],[783.99,.22,.12],[1046.5,.33,.55]].forEach(([f,at,d])=>{[0,7].forEach(det=>{const o=c.createOscillator(),e=c.createGain();o.type='triangle';o.frequency.value=f;o.detune.value=det;e.gain.setValueAtTime(.0001,t+at);e.gain.linearRampToValueAtTime(.5,t+at+.015);e.gain.exponentialRampToValueAtTime(.0001,t+at+d);o.connect(e).connect(g);o.start(t+at);o.stop(t+at+d+.05)})})}
-function playCele(){if(!sndOn())return;const c=audio();if(!c)return;try{if(sndBuf){const s=c.createBufferSource(),g=c.createGain();g.gain.value=1;s.buffer=sndBuf;s.connect(g).connect(c.destination);s.start()}else{tada(c);loadSnd()}}catch(_){}}
+// iPhone: el audio solo arranca dentro de un toque; el primer toque lo desbloquea
+addEventListener('touchend',()=>{if(!sndOn())return;const c=audio();if(!c)return;try{const s=c.createBufferSource();s.buffer=c.createBuffer(1,1,22050);s.connect(c.destination);s.start(0)}catch(_){}},{capture:true,passive:true});
+const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open('mgfp',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+async function kv(k,v){const db=await idb();return new Promise((ok,ko)=>{const tx=db.transaction('kv',v===undefined?'readonly':'readwrite'),st=tx.objectStore('kv');const r=v===undefined?st.get(k):v===null?st.delete(k):st.put(v,k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+let ownInfo=null; // {name,seconds}
+async function decodeBlob(blob){const c=audio();if(!c)throw new Error('audio');const d=await blob.arrayBuffer();return await new Promise((ok,ko)=>c.decodeAudioData(d,ok,ko))}
+async function loadOwn(){try{const o=await kv('snd-own');if(o&&o.blob){ownInfo={name:o.name,seconds:o.seconds};ownBuf=await decodeBlob(o.blob)}else{ownInfo=null;ownBuf=null}}catch(_){ownBuf=null}}
+// Mono → clip WAV corto: sin silencios al principio y al final, como mucho `max` s, 32 kHz 16 bits
+function toClip(mono,rate,max){
+ const n=mono.length;let peak=0;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(mono[i]));
+ if(!(peak>0.001))throw new Error('mudo');
+ const thr=peak*.04,pd=Math.round(rate*.04);let a=0,b=n-1;while(a<n&&Math.abs(mono[a])<thr)a++;while(b>a&&Math.abs(mono[b])<thr)b--;
+ a=Math.max(0,a-pd);b=Math.min(n,b+pd,a+Math.round(rate*max));
+ const R=32000,len=Math.max(1,Math.round((b-a)/rate*R)),out=new Int16Array(len),fade=Math.round(R*.01);
+ for(let i=0;i<len;i++){const x=a+i*rate/R,j=Math.floor(x),f=x-j,v=(mono[j]||0)*(1-f)+(mono[j+1]||0)*f,g=Math.min(1,i/fade,(len-1-i)/fade);out[i]=Math.max(-32767,Math.min(32767,Math.round(v*g*32767)))}
+ const h=new DataView(new ArrayBuffer(44)),w=(o,t)=>[...t].forEach((c,k)=>h.setUint8(o+k,c.charCodeAt(0)));
+ w(0,'RIFF');h.setUint32(4,36+len*2,true);w(8,'WAVE');w(12,'fmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,R,true);h.setUint32(28,R*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,len*2,true);
+ return{blob:new Blob([h,out],{type:'audio/wav'}),seconds:len/R,cut:(b-a)/rate<n/rate-.3};
+}
+async function clipFromFile(f,max=6){
+ let buf;try{buf=await decodeBlob(f)}catch(_){const e=new Error('decode');e.code='DECODE';throw e}
+ const ch=buf.numberOfChannels,n=buf.length,mono=new Float32Array(n);for(let k=0;k<ch;k++){const d=buf.getChannelData(k);for(let i=0;i<n;i++)mono[i]+=d[i]/ch}
+ return toClip(mono,buf.sampleRate,max);
+}
+// Safari no lee el sonido de algunos vídeos del iPhone: se reproduce por dentro, sin que se oiga, y se graba lo que suena
+async function clipByPlaying(f,onP,max=6){
+ const c=audio();if(!c)throw new Error('audio');if(c.state!=='running')await c.resume();
+ const url=URL.createObjectURL(f),v=document.createElement('video');v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=url;
+ v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(v);
+ const src=c.createMediaElementSource(v),proc=c.createScriptProcessor(4096,2,1),mute=c.createGain();mute.gain.value=0;
+ const rate=c.sampleRate,chunks=[];let total=0,first=-1,timer=null;
+ try{await new Promise((res,rej)=>{let done=false;const fin=()=>{if(!done){done=true;res()}};timer=setTimeout(fin,30000);
+  proc.onaudioprocess=e=>{if(done||v.paused)return;const ib=e.inputBuffer,ch=ib.numberOfChannels,n=ib.length,m=new Float32Array(n);
+   for(let k=0;k<ch;k++){const d=ib.getChannelData(k);for(let i=0;i<n;i++)m[i]+=d[i]/ch}
+   if(first<0)for(let i=0;i<n;i++)if(Math.abs(m[i])>.01){first=total+i;break}
+   chunks.push(m);total+=n;onP&&onP(total/rate);if(first>=0&&total-first>rate*(max+.5))fin()};
+  v.onended=fin;v.onerror=()=>rej(new Error('video'));src.connect(proc);proc.connect(mute);mute.connect(c.destination);
+  v.play().catch(()=>rej(new Error('video')))})}
+ finally{clearTimeout(timer);proc.onaudioprocess=null;v.pause();try{src.disconnect();proc.disconnect();mute.disconnect()}catch(_){}v.removeAttribute('src');v.load();v.remove();URL.revokeObjectURL(url)}
+ if(!total)throw new Error('mudo');const mono=new Float32Array(total);let o=0;for(const m of chunks){mono.set(m,o);o+=m.length}
+ return toClip(mono,rate,max);
+}
+// Modelos
+function tone(c,out,{f,t,d,type='triangle',vol=.5,f1,det=[0]}){det.forEach(dt=>{const o=c.createOscillator(),e=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+d*.8);o.detune.value=dt;e.gain.setValueAtTime(.0001,t);e.gain.linearRampToValueAtTime(vol,t+.012);e.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(e).connect(out);o.start(t);o.stop(t+d+.05)})}
+function noise(c,out,{t,d,fq,q=1,vol=.5,type='bandpass'}){const n=Math.ceil(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=Math.random()*2-1;const s=c.createBufferSource(),fl=c.createBiquadFilter(),e=c.createGain();s.buffer=b;fl.type=type;fl.frequency.value=fq;fl.Q.value=q;e.gain.setValueAtTime(vol,t);e.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(fl).connect(e).connect(out);s.start(t)}
+const SNDS={
+ tada:['Ta-da|当当|Ta-da',(c,o,t)=>[[523.25,0,.12],[659.25,.11,.12],[783.99,.22,.12],[1046.5,.33,.55]].forEach(([f,a,d])=>tone(c,o,{f,t:t+a,d,det:[0,7]}))],
+ campanas:['Campanitas|铃声|Chimes',(c,o,t)=>[1318.5,1568,1975.5,2637,3136].forEach((f,i)=>{tone(c,o,{f,t:t+i*.07,d:.9,type:'sine',vol:.32});tone(c,o,{f:f*2.01,t:t+i*.07,d:.4,type:'sine',vol:.08})})],
+ moneda:['Moneda|金币|Coin',(c,o,t)=>{tone(c,o,{f:987.8,t,d:.08,type:'square',vol:.18});tone(c,o,{f:1318.5,t:t+.08,d:.5,type:'square',vol:.18})}],
+ aplausos:['Aplausos|掌声|Applause',(c,o,t)=>{for(let i=0;i<34;i++)noise(c,o,{t:t+i*.045+Math.random()*.03,d:.07,fq:1400+Math.random()*1400,q:.9,vol:.5+Math.random()*.4});tone(c,o,{f:783.99,t,d:.25,vol:.15});tone(c,o,{f:1046.5,t:t+.12,d:.45,vol:.15})}],
+ fanfarria:['Fanfarria|号角|Fanfare',(c,o,t)=>[[392,0,.14],[392,.15,.1],[392,.26,.1],[523.25,.38,.6],[659.25,.38,.6],[783.99,.38,.6]].forEach(([f,a,d])=>tone(c,o,{f,t:t+a,d,type:'sawtooth',vol:.14,det:[-6,6]}))],
+ pop:['Pop|啵|Pop',(c,o,t)=>{tone(c,o,{f:380,f1:1500,t,d:.12,type:'sine',vol:.6});tone(c,o,{f:900,f1:2200,t:t+.1,d:.14,type:'sine',vol:.35})}]
+};
+function playSnd(model,force){
+ if(!sndOn()&&!force)return;const c=audio();if(!c)return;
+ const go=()=>{try{const g=c.createGain();g.gain.value=.5;g.connect(c.destination);const t=c.currentTime+.02;
+  if(model==='own'&&ownBuf){g.gain.value=1;const s=c.createBufferSource();s.buffer=ownBuf;s.connect(g);s.start(t)}else(SNDS[model]||SNDS.tada)[1](c,g,t)}catch(_){}};
+ c.state==='running'?go():c.resume().then(go).catch(()=>{});
+}
+const playCele=()=>playSnd(sndModel()==='own'&&!ownBuf?'tada':sndModel());
+loadOwn();
+function sndHTML(){
+ const m=sndModel();
+ return`<div class="row"><label for="snd">${t('Sonido al completar una tarea|完成任务时的声音|Sound when completing a task')}</label><input type="checkbox" class="sw" id="snd"${sndOn()?' checked':''}></div>
+ ${Object.entries(SNDS).map(([k,[n]])=>`<div class="row"><label style="display:flex;align-items:center;gap:10px;flex:1"><input type="radio" name="sndm" value="${k}"${m===k?' checked':''}>${t(n)}</label><button class="locb" data-sp="${k}" aria-label="${t('Escuchar|试听|Listen')}">▶</button></div>`).join('')}
+ <div class="row col"><label style="display:flex;align-items:center;gap:10px"><input type="radio" name="sndm" value="own"${m==='own'?' checked':''}${ownInfo?'':' disabled'}>${t('Mi propio sonido|我自己的声音|My own sound')}${ownInfo?` <span class="lsub">· ${esc(ownInfo.name)} · ${ownInfo.seconds.toFixed(1)} s</span>`:''}</label>
+  <div class="quick">${ownInfo?`<button data-sp="own">▶ ${t('Escuchar|试听|Listen')}</button>`:''}<button id="sndpick">${ownInfo?t('Cambiar mi audio|更换我的音频|Change my audio'):t('Subir mi audio (vídeo o audio)|上传我的音频（视频或音频）|Upload my audio (video or audio)')}</button>${ownInfo?`<button id="sndclr">${t('Quitar|删除|Remove')}</button>`:''}</div></div>`;
+}
+async function pickOwnSound(){
+ const fi=$('#sndfile');fi.value='';fi.onchange=async()=>{const f=fi.files[0];if(!f)return;
+  if(f.size>80e6){alert(t('Es demasiado grande: recórtalo a unos segundos (máx. 80 MB).|文件太大：请剪短（最大 80 MB）。|Too large: trim it to a few seconds (max 80 MB).'));return}
+  toast(t('Preparando el sonido…|正在处理声音…|Preparing the sound…'));let clip;
+  try{try{clip=await clipFromFile(f)}catch(e){if(e.code!=='DECODE')throw e;
+    if(!confirm(t('No puedo leer el sonido de este vídeo directamente. Lo saco reproduciéndolo por dentro, sin que se oiga (tarda lo que dura el vídeo, como mucho 30 s).|无法直接读取这个视频的声音。我会在后台静音播放来提取（最多 30 秒）。|I can’t read this video’s sound directly. I’ll extract it by playing it silently (takes as long as the video, up to 30 s).')))return;
+    clip=await clipByPlaying(f,s=>toast(t('Extrayendo el sonido…|正在提取声音…|Extracting the sound…')+' '+Math.floor(s)+' s'))}
+   await kv('snd-own',{blob:clip.blob,name:f.name,seconds:clip.seconds});await loadOwn();ls('mgfp-snd-model','own');if(!sndOn())ls('mgfp-snd',null);
+   toast(t('Listo|好了|Done')+': '+clip.seconds.toFixed(1)+' s'+(clip.cut?t(' (recortado)|（已剪短）| (trimmed)'):''));playSnd('own',true);openSettings()}
+  catch(e){alert(e.message==='mudo'?t('Ese archivo no tiene sonido.|这个文件没有声音。|That file has no sound.'):t('No se ha podido sacar el sonido de ese archivo.|无法从这个文件提取声音。|Couldn’t get the sound from that file.'))}};
+ fi.click();
+}
 function celebrate(from){
  playCele();
  $('#cele')&&$('#cele').remove();
@@ -832,7 +907,6 @@ function openSettings(){
  const html=`<div class="shtop"><span></span><button class="tb strong" id="sx">${t('Listo|完成|Done')}</button></div><h2 style="margin:0 0 14px;font-size:22px">${t('Ajustes|设置|Settings')}</h2>
  <div class="grp">
   <div class="row"><span>${t('¿Quién eres?|你是谁？|Who are you?')}</span><div class="seg">${['A','C'].map(w=>`<button data-me="${w}" class="${ME===w?'on':''}" style="${ME===w?'background:'+COL[w]:''}">${who(w)}</button>`).join('')}</div></div>
-  <div class="row"><label for="snd">${t('Sonido al completar una tarea|完成任务时的声音|Sound when completing a task')}</label><input type="checkbox" class="sw" id="snd"${sndOn()?' checked':''}></div>
   <div class="row"><span>${t('Idioma|语言|Language')}</span><div class="seg">${['Español','中文','English'].map((n,i)=>`<button data-l="${i}" class="${L===i?'on':''}" style="${L===i?'background:var(--ink)':''}">${n}</button>`).join('')}</div></div>
  </div>
  <p class="lbl">${t('Compartir to-dos|同步任务|Sharing to-dos')}</p>
@@ -843,11 +917,14 @@ function openSettings(){
   <div class="quick">${CID?(gOk()?`<button id="gd">${t('Desconectar|断开|Disconnect')}</button>`:`<button id="gc">${t('Conectar|连接|Connect')}</button><button id="gc2">${t('Otro método (si no funciona)|另一种方式|Other method (if it fails)')}</button>`):''}<button id="cid">${CID?t('Cambiar Client ID|更换 Client ID|Change Client ID'):t('Pegar Client ID|粘贴 Client ID|Paste Client ID')}</button></div></div>
   ${cals.map(c=>`<div class="row"><label for="cv-${esc(c.id)}" style="display:flex;align-items:center;gap:8px;min-width:0"><i class="dot" style="background:${calColor(c)};flex:none"></i><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.primary?t('Mi calendario|我的日历|My calendar'):c.name)}</span></label><input type="checkbox" class="sw" data-cv="${esc(c.id)}" id="cv-${esc(c.id)}"${hiddenCals.includes(c.id)?'':' checked'}></div>`).join('')}
  </div>
+ <p class="lbl">${t('Sonido de celebración|庆祝声音|Celebration sound')}</p>
+ <div class="grp">${sndHTML()}</div>
+ <p class="hint">${t('Tu sonido puede ser un vídeo (mp4, mov, p. ej. una grabación de pantalla) o un audio: se queda solo el sonido, sin silencios y como mucho 6 segundos. Se guarda solo en este móvil.|你的声音可以是视频（mp4、mov，比如录屏）或音频：只保留声音，去掉静音，最长 6 秒。只保存在这部手机上。|Your sound can be a video (mp4, mov, e.g. a screen recording) or audio: only the sound is kept, without silences, up to 6 seconds. It’s saved only on this phone.')}</p>
  <p class="lbl">${t('Aviso diario|每日通知|Daily notification')}</p>
  <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v9</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v10</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
@@ -860,7 +937,11 @@ function openSettings(){
   if(g('#gd'))g('#gd').onclick=()=>{gDisconnect();openSettings()};
   g('#cid').onclick=()=>{askCID();openSettings()};
   g('#pv').onclick=previewPush;
-  g('#snd').onchange=e=>{ls('mgfp-snd',e.target.checked?null:'0');if(e.target.checked){loadSnd();playCele()}};
+  g('#snd').onchange=e=>{ls('mgfp-snd',e.target.checked?null:'0');if(e.target.checked)playCele()};
+  sh.querySelectorAll('input[name=sndm]').forEach(r=>r.onchange=()=>{ls('mgfp-snd-model',r.value);playSnd(r.value,true)});
+  sh.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>playSnd(b.dataset.sp,true));
+  g('#sndpick').onclick=pickOwnSound;
+  if(g('#sndclr'))g('#sndclr').onclick=async()=>{if(!confirm(t('¿Quitar tu sonido?|删除你的声音？|Remove your sound?')))return;await kv('snd-own',null);await loadOwn();if(sndModel()==='own')ls('mgfp-snd-model','tada');openSettings()};
   g('#pn').onchange=async e=>{const on=e.target.checked;e.target.disabled=true;
    try{if(on){await enablePush();toast(t('Listo: mañana a las 8:30 recibirás el primer aviso.|好了：明天 8:30 会收到第一条通知。|Done: you’ll get the first note tomorrow at 8:30.'))}else{await disablePush();toast(t('Aviso diario desactivado.|已关闭每日通知。|Daily notification off.'))}}
    catch(err){if(on){ls('mgfp-push',null)}alert(err.message==='perm'?t('Sin permiso para avisos. Si no salió la pregunta, actívalos en Ajustes del iPhone → Notificaciones → MG Planner.|没有通知权限。请在 iPhone 设置 → 通知 → MG Planner 中开启。|No permission for notifications. Turn them on in iPhone Settings → Notifications → MG Planner.'):err.message==='clave'?t('Hace falta la clave para compartir con permiso de escritura.|需要有写入权限的同步密钥。|The sharing key with write access is needed.'):t('No se ha podido guardar. ¿Hay conexión?|保存失败，有网络吗？|Couldn’t save. Are you online?'))}
