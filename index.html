@@ -486,16 +486,70 @@ function toClip(mono,rate,max){
  w(0,'RIFF');h.setUint32(4,36+len*2,true);w(8,'WAVE');w(12,'fmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,R,true);h.setUint32(28,R*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,len*2,true);
  return{blob:new Blob([h,out],{type:'audio/wav'}),seconds:len/R,cut:(b-a)/rate<n/rate-.3};
 }
+// Vídeos del iPhone (mov/mp4): Safari no suele poder decodificar el archivo entero, así que se saca la pista
+// de audio AAC leyendo el contenedor y se decodifica sola (como AAC con cabeceras ADTS, o con WebCodecs).
+function mp4Audio(buf){
+ const dv=new DataView(buf),u8=new Uint8Array(buf),N=buf.byteLength;
+ const typ=o=>String.fromCharCode(u8[o],u8[o+1],u8[o+2],u8[o+3]);
+ function kids(a,b){const out=[];let o=a;while(o+8<=b){let sz=dv.getUint32(o),hd=8;const ty=typ(o+4);if(sz===1){sz=Number(dv.getBigUint64(o+8));hd=16}else if(sz===0)sz=b-o;if(sz<hd||o+sz>b)break;out.push({ty,s:o+hd,e:o+sz});o+=sz}return out}
+ const find=(l,t)=>l.find(x=>x.ty===t);
+ const moov=find(kids(0,N),'moov');if(!moov)throw new Error('nomoov');
+ for(const tr of kids(moov.s,moov.e).filter(x=>x.ty==='trak')){
+  const mdia=find(kids(tr.s,tr.e),'mdia');if(!mdia)continue;const mk=kids(mdia.s,mdia.e),hd=find(mk,'hdlr');
+  if(!hd||typ(hd.s+8)!=='soun')continue;
+  const minf=find(mk,'minf'),stbl=minf&&find(kids(minf.s,minf.e),'stbl');if(!stbl)continue;const sk=kids(stbl.s,stbl.e);
+  const stsd=find(sk,'stsd');if(!stsd)continue;const ent=stsd.s+8,fmt=typ(ent+4);if(fmt!=='mp4a')throw new Error('codec '+fmt);
+  // AudioSpecificConfig: dentro de esds (a veces dentro de una caja «wave», en .mov)
+  let es=-1;for(let o=ent+8;o<stsd.e-4;o++)if(u8[o]===0x65&&typ(o)==='esds'){es=o+8;break}if(es<0)throw new Error('noesds');
+  let o=es,asc=null;const len=()=>{let n=0;for(let i=0;i<4;i++){const b=u8[o++];n=(n<<7)|(b&127);if(!(b&128))break}return n};
+  while(o<stsd.e){const tag=u8[o++],l=len();if(tag===3){o+=2;const f=u8[o++];if(f&128)o+=2;if(f&64)o+=u8[o]+1;if(f&32)o+=2}else if(tag===4){o+=13}else if(tag===5){asc=u8.slice(o,o+l);break}else o+=l}
+  if(!asc)throw new Error('noasc');
+  const st=find(sk,'stsz'),sc=find(sk,'stsc'),co=find(sk,'stco')||find(sk,'co64');if(!st||!sc||!co)throw new Error('notables');
+  const fixed=dv.getUint32(st.s+4),cnt=dv.getUint32(st.s+8),size=i=>fixed||dv.getUint32(st.s+12+i*4);
+  const c64=co.ty==='co64',nch=dv.getUint32(co.s+4),off=i=>c64?Number(dv.getBigUint64(co.s+8+i*8)):dv.getUint32(co.s+8+i*4);
+  const nsc=dv.getUint32(sc.s+4),scE=[];for(let i=0;i<nsc;i++)scE.push([dv.getUint32(sc.s+8+i*12),dv.getUint32(sc.s+12+i*12)]);
+  const frames=[];let si=0;
+  for(let c=0;c<nch&&si<cnt;c++){let per=0;for(const [fc,n] of scE)if(fc<=c+1)per=n;let p=off(c);for(let k=0;k<per&&si<cnt;k++,si++){const z=size(si);if(p+z>N)break;frames.push(u8.subarray(p,p+z));p+=z}}
+  if(!frames.length)throw new Error('noframes');
+  const ot=asc[0]>>3,sfi=((asc[0]&7)<<1)|(asc[1]>>7),ch=(asc[1]>>3)&15;
+  return {asc,ot,sfi,ch:ch||2,rate:[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350][sfi]||44100,frames};
+
+ }
+ throw new Error('nosound');
+}
+function toADTS(a){
+ const prof=(a.ot===5||a.ot===29?2:a.ot)-1,out=new Uint8Array(a.frames.reduce((n,f)=>n+f.length+7,0));let o=0;
+ for(const f of a.frames){const L=f.length+7;out.set([0xFF,0xF1,(prof<<6)|(a.sfi<<2)|(a.ch>>2),((a.ch&3)<<6)|(L>>11),(L>>3)&255,((L&7)<<5)|31,0xFC],o);out.set(f,o+7);o+=L}
+ return out.buffer;
+}
+async function decodeWebCodecs(a){
+ if(!window.AudioDecoder)throw new Error('nowc');const chunks=[];let rate=a.rate,err=null;
+ const dec=new AudioDecoder({output:d=>{rate=d.sampleRate;const n=d.numberOfFrames,ch=d.numberOfChannels,m=new Float32Array(n),tmp=new Float32Array(n);
+  for(let k=0;k<ch;k++){d.copyTo(tmp,{planeIndex:k,format:'f32-planar'});for(let i=0;i<n;i++)m[i]+=tmp[i]/ch}chunks.push(m);d.close()},error:e=>{err=e}});
+ dec.configure({codec:'mp4a.40.'+a.ot,sampleRate:a.rate,numberOfChannels:a.ch,description:a.asc});
+ const dur=1024/a.rate*1e6;a.frames.forEach((f,i)=>dec.decode(new EncodedAudioChunk({type:'key',timestamp:Math.round(i*dur),data:f})));
+ await dec.flush();dec.close();if(err||!chunks.length)throw err||new Error('wc');
+ const tot=chunks.reduce((n,c)=>n+c.length,0),mono=new Float32Array(tot);let o=0;for(const c of chunks){mono.set(c,o);o+=c.length}return{mono,rate};
+}
+const monoOf=buf=>{const ch=buf.numberOfChannels,n=buf.length,m=new Float32Array(n);for(let k=0;k<ch;k++){const d=buf.getChannelData(k);for(let i=0;i<n;i++)m[i]+=d[i]/ch}return m};
 async function clipFromFile(f,max=6){
- let buf;try{buf=await decodeBlob(f)}catch(_){const e=new Error('decode');e.code='DECODE';throw e}
- const ch=buf.numberOfChannels,n=buf.length,mono=new Float32Array(n);for(let k=0;k<ch;k++){const d=buf.getChannelData(k);for(let i=0;i<n;i++)mono[i]+=d[i]/ch}
- return toClip(mono,buf.sampleRate,max);
+ const data=await f.arrayBuffer(),errs=[];
+ // 1) el archivo tal cual (audios y algunos vídeos)
+ try{const c=audio();const buf=await new Promise((ok,ko)=>c.decodeAudioData(data.slice(0),ok,ko));return toClip(monoOf(buf),buf.sampleRate,max)}catch(e){if(e&&e.message==='mudo')throw e;errs.push('directo')}
+ // 2) vídeo mov/mp4: sacar la pista de audio
+ let a=null;try{a=mp4Audio(data)}catch(e){errs.push('mp4:'+e.message)}
+ if(a){
+  try{const c=audio();const buf=await new Promise((ok,ko)=>c.decodeAudioData(toADTS(a),ok,ko));return toClip(monoOf(buf),buf.sampleRate,max)}catch(e){if(e&&e.message==='mudo')throw e;errs.push('adts')}
+  try{const r=await decodeWebCodecs(a);return toClip(r.mono,r.rate,max)}catch(e){if(e&&e.message==='mudo')throw e;errs.push('webcodecs:'+(e&&e.message||e))}
+ }
+ const e=new Error('decode');e.code='DECODE';e.detail=errs.join(', ');throw e;
 }
 // Safari no lee el sonido de algunos vídeos del iPhone: se reproduce por dentro, sin que se oiga, y se graba lo que suena
 async function clipByPlaying(f,onP,max=6){
- const c=audio();if(!c)throw new Error('audio');if(c.state!=='running')await c.resume();
+ const c=audio();if(!c)throw new Error('audio');c.resume().catch(()=>{});
  const url=URL.createObjectURL(f),v=document.createElement('video');v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=url;
  v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(v);
+ const started=v.play(); // dentro del toque: si no, Safari no deja reproducir
  const src=c.createMediaElementSource(v),proc=c.createScriptProcessor(4096,2,1),mute=c.createGain();mute.gain.value=0;
  const rate=c.sampleRate,chunks=[];let total=0,first=-1,timer=null;
  try{await new Promise((res,rej)=>{let done=false;const fin=()=>{if(!done){done=true;res()}};timer=setTimeout(fin,30000);
@@ -504,7 +558,7 @@ async function clipByPlaying(f,onP,max=6){
    if(first<0)for(let i=0;i<n;i++)if(Math.abs(m[i])>.01){first=total+i;break}
    chunks.push(m);total+=n;onP&&onP(total/rate);if(first>=0&&total-first>rate*(max+.5))fin()};
   v.onended=fin;v.onerror=()=>rej(new Error('video'));src.connect(proc);proc.connect(mute);mute.connect(c.destination);
-  v.play().catch(()=>rej(new Error('video')))})}
+  started.catch(()=>rej(new Error('video')))})}
  finally{clearTimeout(timer);proc.onaudioprocess=null;v.pause();try{src.disconnect();proc.disconnect();mute.disconnect()}catch(_){}v.removeAttribute('src');v.load();v.remove();URL.revokeObjectURL(url)}
  if(!total)throw new Error('mudo');const mono=new Float32Array(total);let o=0;for(const m of chunks){mono.set(m,o);o+=m.length}
  return toClip(mono,rate,max);
@@ -535,16 +589,24 @@ function sndHTML(){
  <div class="row col"><label style="display:flex;align-items:center;gap:10px"><input type="radio" name="sndm" value="own"${m==='own'?' checked':''}${ownInfo?'':' disabled'}>${t('Mi propio sonido|我自己的声音|My own sound')}${ownInfo?` <span class="lsub">· ${esc(ownInfo.name)} · ${ownInfo.seconds.toFixed(1)} s</span>`:''}</label>
   <div class="quick">${ownInfo?`<button data-sp="own">▶ ${t('Escuchar|试听|Listen')}</button>`:''}<button id="sndpick">${ownInfo?t('Cambiar mi audio|更换我的音频|Change my audio'):t('Subir mi audio (vídeo o audio)|上传我的音频（视频或音频）|Upload my audio (video or audio)')}</button>${ownInfo?`<button id="sndclr">${t('Quitar|删除|Remove')}</button>`:''}</div></div>`;
 }
+async function saveOwnClip(f,clip){
+ await kv('snd-own',{blob:clip.blob,name:f.name,seconds:clip.seconds});await loadOwn();ls('mgfp-snd-model','own');if(!sndOn())ls('mgfp-snd',null);
+ toast(t('Listo|好了|Done')+': '+clip.seconds.toFixed(1)+' s'+(clip.cut?t(' (recortado)|（已剪短）| (trimmed)'):''));playSnd('own',true);openSettings();
+}
+const sndFail=(e,extra)=>alert((e&&e.message==='mudo'?t('Ese archivo no tiene sonido.|这个文件没有声音。|That file has no sound.'):t('No se ha podido sacar el sonido de ese archivo.|无法从这个文件提取声音。|Couldn’t get the sound from that file.'))+(extra?'\n\n('+extra+')':''));
 async function pickOwnSound(){
+ audio(); // se crea dentro del toque
  const fi=$('#sndfile');fi.value='';fi.onchange=async()=>{const f=fi.files[0];if(!f)return;
-  if(f.size>80e6){alert(t('Es demasiado grande: recórtalo a unos segundos (máx. 80 MB).|文件太大：请剪短（最大 80 MB）。|Too large: trim it to a few seconds (max 80 MB).'));return}
-  toast(t('Preparando el sonido…|正在处理声音…|Preparing the sound…'));let clip;
-  try{try{clip=await clipFromFile(f)}catch(e){if(e.code!=='DECODE')throw e;
-    if(!confirm(t('No puedo leer el sonido de este vídeo directamente. Lo saco reproduciéndolo por dentro, sin que se oiga (tarda lo que dura el vídeo, como mucho 30 s).|无法直接读取这个视频的声音。我会在后台静音播放来提取（最多 30 秒）。|I can’t read this video’s sound directly. I’ll extract it by playing it silently (takes as long as the video, up to 30 s).')))return;
-    clip=await clipByPlaying(f,s=>toast(t('Extrayendo el sonido…|正在提取声音…|Extracting the sound…')+' '+Math.floor(s)+' s'))}
-   await kv('snd-own',{blob:clip.blob,name:f.name,seconds:clip.seconds});await loadOwn();ls('mgfp-snd-model','own');if(!sndOn())ls('mgfp-snd',null);
-   toast(t('Listo|好了|Done')+': '+clip.seconds.toFixed(1)+' s'+(clip.cut?t(' (recortado)|（已剪短）| (trimmed)'):''));playSnd('own',true);openSettings()}
-  catch(e){alert(e.message==='mudo'?t('Ese archivo no tiene sonido.|这个文件没有声音。|That file has no sound.'):t('No se ha podido sacar el sonido de ese archivo.|无法从这个文件提取声音。|Couldn’t get the sound from that file.'))}};
+  if(f.size>200e6){alert(t('Es demasiado grande: recórtalo a unos segundos (máx. 200 MB).|文件太大：请剪短（最大 200 MB）。|Too large: trim it to a few seconds (max 200 MB).'));return}
+  toast(t('Preparando el sonido…|正在处理声音…|Preparing the sound…'));
+  try{await saveOwnClip(f,await clipFromFile(f))}
+  catch(e){
+   if(e.code!=='DECODE'){sndFail(e);return}
+   // Último recurso: reproducir el vídeo por dentro (sin que se oiga) y grabar su sonido; tiene que empezar con un toque
+   toast(t('No he podido leerlo directamente. Toca «Extraer» y lo saco reproduciéndolo en silencio.|无法直接读取。点「提取」，我会静音播放来提取。|Couldn’t read it directly. Tap «Extract» and I’ll get it by playing it silently.'),t('Extraer|提取|Extract'),async()=>{
+    try{await saveOwnClip(f,await clipByPlaying(f,s=>toast(t('Extrayendo el sonido…|正在提取声音…|Extracting the sound…')+' '+Math.floor(s)+' s')))}catch(e2){sndFail(e2,(e.detail||'')+(e2&&e2.message?', '+e2.message:''))}});
+   clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('in'),15000);
+  }};
  fi.click();
 }
 function celebrate(from){
@@ -924,7 +986,7 @@ function openSettings(){
  <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v10</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v11</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
