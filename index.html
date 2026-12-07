@@ -75,8 +75,20 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 .av{flex:none;min-width:28px;height:28px;padding:0 4px;border-radius:14px;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .empty{text-align:center;color:var(--mut);padding:40px 20px;font-size:14px}
 .fab{position:fixed;right:max(20px,calc(50vw - 300px));bottom:calc(env(safe-area-inset-bottom) + 96px);width:58px;height:58px;border-radius:50%;border:none;background:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(31,53,80,.32);z-index:10}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(246,249,252,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 0 calc(env(safe-area-inset-bottom) + 8px)}
-nav button{border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#6B7D92;min-width:80px;padding:4px}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;pointer-events:none;padding:0 max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.glass{pointer-events:auto;display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.42);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.7);box-shadow:0 8px 28px rgba(31,53,80,.16),inset 0 1px 0 rgba(255,255,255,.8);border-radius:999px;padding:4px;transition:padding .3s,background .35s,box-shadow .35s,border-color .35s}
+.tabbar button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;min-width:76px;padding:0 10px;border-radius:999px;font:600 10.5px/1.1 -apple-system,system-ui,sans-serif;color:#6B7D92;-webkit-tap-highlight-color:transparent;transition:min-height .3s,min-width .3s,padding .3s,background .2s}
+.tabbar svg{width:24px;height:24px;transition:width .3s,height .3s}
+.tabbar span{display:block;max-height:14px;max-width:120px;overflow:hidden;white-space:nowrap;transition:max-height .3s,max-width .3s,opacity .2s}
+.tabbar button.on{color:var(--ink);background:rgba(31,53,80,.12)}
+.tabbar.mini{transform:translateY(4px)}
+.tabbar.mini .glass{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);box-shadow:0 2px 10px rgba(31,53,80,.06);-webkit-backdrop-filter:blur(3px) saturate(140%);backdrop-filter:blur(3px) saturate(140%)}
+.tabbar.mini button{min-height:38px;min-width:44px;padding:0 10px}
+.tabbar.mini button.on{background:rgba(31,53,80,.08)}
+.tabbar.mini span{max-height:0;max-width:0;opacity:0}
+.tabbar.mini svg{width:20px;height:20px}
+.fab,#toast{transition:bottom .35s cubic-bezier(.2,.8,.2,1),opacity .25s,transform .25s}
+body.navmini .fab{bottom:calc(env(safe-area-inset-bottom) + 70px)}
 .bcard{width:100%;border:none;text-align:left;background:var(--card);border-radius:14px;padding:12px;display:flex;align-items:center;gap:12px}
 .bcard.now{background:color-mix(in srgb,#D4537E 12%,#fff);box-shadow:inset 0 0 0 1.5px #D4537E}
 .bav{flex:none;width:42px;height:42px;border-radius:50%;color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center}
@@ -87,7 +99,6 @@ nav button{border:none;background:none;display:flex;flex-direction:column;align-
 .bsel{display:flex;gap:6px;max-width:64%}
 .bsel select,.bsel input{border:none;background:var(--chip);border-radius:8px;height:34px;padding:0 8px;font-size:14px;color:var(--ink);min-width:0}
 .bsel input{width:78px}
-nav button.on{color:var(--ink);font-weight:600}
 /* sheet */
 #ov{position:fixed;inset:0;z-index:50;background:rgba(31,53,80,.38);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}
 #ov.in{opacity:1}
@@ -179,11 +190,11 @@ textarea.notes{width:100%;border:none;outline:none;resize:vertical;min-height:70
 <section id="v-bd" hidden></section>
 </main>
 <button class="fab" id="fab" aria-label="Nuevo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-<nav>
+<nav class="tabbar" id="tabs"><div class="glass">
 <button id="tab-todos" class="on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l2 2 3-3"/><line x1="12" y1="7" x2="20" y2="7"/><path d="M4 16l2 2 3-3"/><line x1="12" y1="17" x2="20" y2="17"/></svg><span>To-dos</span></button>
 <button id="tab-cal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg><span></span></button>
 <button id="tab-bd"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/></svg><span></span></button>
-</nav>
+</div></nav>
 <div id="ov" hidden><div id="sh" role="dialog" aria-modal="true"></div></div>
 <div id="toast"><span id="toastm"></span><button id="toastb"></button></div>
 <div id="docv" hidden><div class="bar2"><button id="docvx"></button><span id="docvt"></span><button id="docvs"></button></div><div id="docvp"></div></div>
@@ -693,7 +704,7 @@ function openSettings(){
  </div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v5</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v6</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
@@ -786,6 +797,11 @@ function openBday(id){
 }
 
 // ====== Navegación ======
+{const tb=$('#tabs');let ly=scrollY,acc=0;const mini=m=>{tb.classList.toggle('mini',m);document.body.classList.toggle('navmini',m)};
+addEventListener('scroll',()=>{const y=scrollY,dy=y-ly;ly=y;
+if(y<40||innerHeight+y>=document.documentElement.scrollHeight-8){mini(false);acc=0;return}
+acc=(acc>0)===(dy>0)?acc+dy:dy;if(acc>24)mini(true);else if(acc<-24)mini(false)},{passive:true});
+tb.addEventListener('click',()=>mini(false))}
 function setTab(x){tab=x;history.replaceState(null,'',location.pathname+'#'+(x==='bd'?'cumple':x));render();scrollTo(0,0);if(x==='cal')loadMonth()}
 $('#tab-todos').onclick=()=>setTab('todos');
 $('#tab-cal').onclick=()=>setTab('cal');
