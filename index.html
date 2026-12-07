@@ -589,6 +589,24 @@ function sndHTML(){
  <div class="row col"><label style="display:flex;align-items:center;gap:10px"><input type="radio" name="sndm" value="own"${m==='own'?' checked':''}${ownInfo?'':' disabled'}>${t('Mi propio sonido|我自己的声音|My own sound')}${ownInfo?` <span class="lsub">· ${esc(ownInfo.name)} · ${ownInfo.seconds.toFixed(1)} s</span>`:''}</label>
   <div class="quick">${ownInfo?`<button data-sp="own">▶ ${t('Escuchar|试听|Listen')}</button>`:''}<button id="sndpick">${ownInfo?t('Cambiar mi audio|更换我的音频|Change my audio'):t('Subir mi audio (vídeo o audio)|上传我的音频（视频或音频）|Upload my audio (video or audio)')}</button>${ownInfo?`<button id="sndclr">${t('Quitar|删除|Remove')}</button>`:''}</div></div>`;
 }
+// Si el iPhone no puede, el vídeo se sube al repo privado y una tarea de GitHub saca el sonido con ffmpeg
+async function clipViaGitHub(f,onP){
+ if(!tok)throw new Error('clave');
+ if(f.size>40e6)throw new Error('grande');
+ const id='s'+uid(),ext=((f.name.split('.').pop()||'mov').toLowerCase().replace(/[^a-z0-9]/g,'')||'mov').slice(0,5);
+ onP&&onP(0,'up');
+ const p=await gh('sonidos/entrada/'+id+'.'+ext,{method:'PUT',body:JSON.stringify({message:'Sonido para sacar ('+(ME?who(ME):'?')+')',content:await blobToB64(f)})});
+ if(!p.ok)throw new Error(p.status===401||p.status===403||p.status===404?'clave':'red');
+ const t0=Date.now();
+ while(Date.now()-t0<6*60e3){
+  await new Promise(r=>setTimeout(r,5000));onP&&onP(Math.round((Date.now()-t0)/1000),'wait');
+  const r=await gh('sonidos/salida/'+id+'.wav',{headers:{Accept:'application/vnd.github.raw'}});
+  if(r.ok){const blob=new Blob([await r.arrayBuffer()],{type:'audio/wav'});const buf=await decodeBlob(blob);return{blob,seconds:buf.duration,cut:false}}
+  const e=await gh('sonidos/salida/'+id+'.error',{headers:{Accept:'application/vnd.github.raw'}});
+  if(e.ok){const er=new Error('mudo');er.detail=(await e.text()).trim().split('\n')[0];throw er}
+ }
+ throw new Error('tarde');
+}
 async function saveOwnClip(f,clip){
  await kv('snd-own',{blob:clip.blob,name:f.name,seconds:clip.seconds});await loadOwn();ls('mgfp-snd-model','own');if(!sndOn())ls('mgfp-snd',null);
  toast(t('Listo|好了|Done')+': '+clip.seconds.toFixed(1)+' s'+(clip.cut?t(' (recortado)|（已剪短）| (trimmed)'):''));playSnd('own',true);openSettings();
@@ -602,7 +620,16 @@ async function pickOwnSound(){
   try{await saveOwnClip(f,await clipFromFile(f))}
   catch(e){
    if(e.code!=='DECODE'){sndFail(e);return}
-   // Último recurso: reproducir el vídeo por dentro (sin que se oiga) y grabar su sonido; tiene que empezar con un toque
+   if(tok){
+    try{await saveOwnClip(f,await clipViaGitHub(f,(sec,st)=>{toast(st==='up'?t('Subiendo el vídeo para sacar el sonido…|正在上传视频以提取声音…|Uploading the video to get the sound…'):t('Sacando el sonido en GitHub…|正在 GitHub 上提取声音…|Getting the sound on GitHub…')+' '+sec+' s');clearTimeout(toastT)}))}
+    catch(e2){$('#toast').classList.remove('in');
+     alert(e2.message==='grande'?t('El vídeo es muy grande (máx. 40 MB). Recórtalo en Fotos a los segundos del sonido y vuelve a probar.|视频太大（最大 40 MB）。请在照片里剪短后再试。|The video is too big (max 40 MB). Trim it in Photos to the seconds with the sound and try again.'):
+      e2.message==='mudo'?t('Ese vídeo no tiene sonido.|这个视频没有声音。|That video has no sound.'):
+      e2.message==='tarde'?t('GitHub está tardando. Vuelve a probar en unos minutos.|GitHub 太慢了，请几分钟后再试。|GitHub is taking long. Try again in a few minutes.'):
+      e2.message==='clave'?t('La clave para compartir no tiene permiso para subir archivos.|同步密钥没有上传权限。|The sharing key can’t upload files.'):
+      t('No se ha podido sacar el sonido. ¿Hay conexión?|无法提取声音，有网络吗？|Couldn’t get the sound. Are you online?'))}
+    return}
+   // Sin clave: reproducir el vídeo por dentro (sin que se oiga) y grabar su sonido; tiene que empezar con un toque
    toast(t('No he podido leerlo directamente. Toca «Extraer» y lo saco reproduciéndolo en silencio.|无法直接读取。点「提取」，我会静音播放来提取。|Couldn’t read it directly. Tap «Extract» and I’ll get it by playing it silently.'),t('Extraer|提取|Extract'),async()=>{
     try{await saveOwnClip(f,await clipByPlaying(f,s=>toast(t('Extrayendo el sonido…|正在提取声音…|Extracting the sound…')+' '+Math.floor(s)+' s')))}catch(e2){sndFail(e2,(e.detail||'')+(e2&&e2.message?', '+e2.message:''))}});
    clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('in'),15000);
@@ -986,7 +1013,7 @@ function openSettings(){
  <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v11</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v12</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
