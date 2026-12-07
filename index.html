@@ -72,6 +72,15 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 .catpick button.on{background:color-mix(in srgb,var(--tc) 15%,#fff);border-color:var(--tc);font-weight:600}
 .sub .cic{width:30px;height:30px;border-radius:8px}.sub .cic .ci{width:16px;height:16px}
 .ex{color:var(--mut)}
+.locc{border:none;background:#fff;color:var(--acc);border-radius:6px;padding:2px 7px 2px 5px;font:600 12px/1.3 inherit;display:inline-flex;align-items:center;gap:3px;max-width:190px;box-shadow:inset 0 0 0 1px #D4DEEA}
+.locc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.locc svg,.locb svg{width:13px;height:13px;flex:none}
+.locin{display:flex;align-items:center;gap:8px;min-height:46px;border-bottom:1px solid #E6ECF3}
+.locin input{flex:1;min-width:0;border:none;outline:none;background:none;font-size:15px;color:var(--ink);padding:10px 0}
+.locin svg{width:18px;height:18px;color:var(--acc);flex:none}
+.locacts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0}
+.locb{display:inline-flex;align-items:center;gap:6px;border:1px solid #CBD6E3;background:#fff;border-radius:999px;height:34px;padding:0 12px;font-size:13px;color:var(--ink)}
+.locb.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 .av{flex:none;min-width:28px;height:28px;padding:0 4px;border-radius:14px;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .empty{text-align:center;color:var(--mut);padding:40px 20px;font-size:14px}
 .fab{position:fixed;right:max(20px,calc(50vw - 300px));bottom:calc(env(safe-area-inset-bottom) + 96px);width:58px;height:58px;border-radius:50%;border:none;background:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(31,53,80,.32);z-index:10}
@@ -376,13 +385,18 @@ function visible(){if(todoView==='done')return data.todos.filter(x=>x.done&&!x.d
 function secOf(d){if(!d)return'none';const td=today();if(d<td)return'late';if(d===td)return'today';if(d===addDays(td,1))return'tom';if(d<=addDays(td,7))return'week';return'later'}
 const SECN={late:'Vencidos|已过期|Overdue',today:'Hoy|今天|Today',tom:'Mañana|明天|Tomorrow',week:'Próximos 7 días|未来 7 天|Next 7 days',later:'Más adelante|以后|Later',none:'Sin fecha|无日期|No date'};
 function listHTML(list){if(sortMode!=='date'||todoView==='done')return list.map(cardHTML).join('');let out='',cur=null;for(const x of list){const s=secOf(x.due);if(s!==cur){out+=`<p class="sec${s==='late'?' late':''}">${t(SECN[s])}</p>`;cur=s}out+=cardHTML(x)}return out}
+const PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+const isMapsUrl=u=>/^https?:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(u);
+const nameFromMaps=u=>{const m=u.match(/\/maps\/(?:place|search)\/([^/@?]+)/);try{return m?decodeURIComponent(m[1].replace(/\+/g,' ')).trim():''}catch(_){return''}};
+const mapsUrl=l=>l.u||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.n);
+const hasLoc=x=>x.loc&&(x.loc.n||x.loc.u);
 function cardHTML(x){
  if(x.done)return `<div class="card tint isdone nohdl" style="${tcv(x.cat)}" data-id="${x.id}"><button class="chk on" aria-label="${t('Volver a pendiente|恢复为待办|Mark as pending')}">${I.chk}</button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta"><span class="ex">✓ ${t('Completada el|完成于|Completed on')} ${fmtShort(ymd(new Date(x.done)))}</span>${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}</div></div><span class="av" style="background:${COL[x.who]||COL.AC}">${x.who==='AC'?'A+C':x.who}</span></div>`;
  const d=dueInfo(x.due),subs=x.subs||[],links=x.links||[];let ex=[];
  if(subs.length)ex.push(`${subs.filter(s=>s.d).length}/${subs.length} ${t('subtareas|子任务|subtasks')}`);
  if(links.length)ex.push(`${links.length} ${links.length>1?t('adjuntos|附件|attachments'):t('adjunto|附件|attachment')}`);
  if(x.rep)ex.push('↻ '+t(REP[x.rep]));
- return `<div class="card tint${sortMode==='date'?' nohdl':''}" style="${tcv(x.cat)}" data-id="${x.id}">${sortMode==='date'?'':`<span class="hdl" aria-label="${t('Arrastrar para reordenar|拖动排序|Drag to reorder')}">${I.hdl}</span>`}<button class="chk" aria-label="${t('Completar|完成|Complete')}"></button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta">${d?`<span class="due ${d.c}">${d.t}</span>`:''}${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}${ex.map(e=>`<span class="ex">${esc(e)}</span>`).join('')}</div></div><span class="av" style="background:${COL[x.who]||COL.AC}" aria-label="${who(x.who)}">${x.who==='AC'?'A+C':x.who}</span></div>`;
+ return `<div class="card tint${sortMode==='date'?' nohdl':''}" style="${tcv(x.cat)}" data-id="${x.id}">${sortMode==='date'?'':`<span class="hdl" aria-label="${t('Arrastrar para reordenar|拖动排序|Drag to reorder')}">${I.hdl}</span>`}<button class="chk" aria-label="${t('Completar|完成|Complete')}"></button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta">${d?`<span class="due ${d.c}">${d.t}</span>`:''}${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}${hasLoc(x)?`<button class="locc" data-map="${x.id}" aria-label="${t('Abrir en Google Maps|在 Google 地图中打开|Open in Google Maps')}">${PIN}<span>${esc(x.loc.n||'Google Maps')}</span></button>`:''}${ex.map(e=>`<span class="ex">${esc(e)}</span>`).join('')}</div></div><span class="av" style="background:${COL[x.who]||COL.AC}" aria-label="${who(x.who)}">${x.who==='AC'?'A+C':x.who}</span></div>`;
 }
 function statusLine(){
  if(!tok)return`<p class="status warn">${t('Solo en este móvil: falta la clave para compartir (Ajustes ⚙︎).|仅保存在此手机：缺少同步密钥（设置 ⚙︎）。|Only on this phone: the sharing key is missing (Settings ⚙︎).')}</p>`;
@@ -408,6 +422,7 @@ function renderTodos(){
 }
 $('#v-todos').addEventListener('click',e=>{
  if(dragged)return;
+ const mp=e.target.closest('[data-map]');if(mp){const x=byId(mp.dataset.map);if(x&&hasLoc(x))window.open(mapsUrl(x.loc),'_blank','noopener');return}
  const c=e.target.closest('.chk');if(c){const id=c.closest('.card').dataset.id,x=byId(id);if(x&&x.done)uncompleteTodo(id);else completeTodo(id,c);return}
  if(e.target.closest('.hdl'))return;
  const card=e.target.closest('.card');if(card)openTodo(card.dataset.id);
@@ -471,6 +486,10 @@ function openTodo(id,preset){
    <div class="row"><label for="dG">${t('Añadir a Google Calendar|添加到 Google 日历|Add to Google Calendar')}</label><input type="checkbox" class="sw" id="dG"${d.gcal?' checked':''}></div>
   </div>
   ${d.gcal?`<p class="hint">${!d.due?t('Pon un deadline para que aparezca en Google Calendar.|设置截止日期才能出现在 Google 日历里。|Set a deadline so it shows in Google Calendar.'):gOk()?t('Se crea en tu Google Calendar con un aviso el día antes a las 9:00.|会在你的 Google 日历中创建，前一天 9:00 提醒。|Created in your Google Calendar with a reminder the day before at 9:00.'):t('Se creará en tu Google Calendar cuando conectes Google (pestaña Calendario).|连接 Google 后会添加到你的日历（日历页）。|It’ll be added once you connect Google (Calendar tab).')}</p>`:''}
+  <p class="lbl">${t('Lugar|地点|Location')}</p>
+  <div class="grp"><div class="locin">${PIN}<input id="dLoc" value="${esc(d.loc&&d.loc.n||'')}" placeholder="${t('Dirección, sitio o link de Google Maps|地址、地点或 Google 地图链接|Address, place or Google Maps link')}" enterkeyhint="done" autocomplete="street-address"></div>
+   ${hasLoc(d)?`<div class="locacts"><button class="locb main" id="dLocOpen">${PIN}${t('Abrir en Google Maps|在 Google 地图中打开|Open in Google Maps')}</button>${d.loc.u?`<span class="lsub" style="align-self:center">✓ ${t('Lugar de Google Maps|Google 地图地点|Google Maps place')}</span>`:''}<button class="locb" id="dLocX">${t('Quitar|清除|Clear')}</button></div>`:`<div class="locacts"><button class="locb" id="dLocFind">${PIN}${t('Buscar en Google Maps|在 Google 地图中搜索|Search Google Maps')}</button></div>`}</div>
+  ${hasLoc(d)?'':`<p class="hint">${t('Escribe una dirección o nombre, o pega un link de Google Maps (en Maps: Compartir → Copiar enlace).|输入地址或名称，或粘贴 Google 地图链接（地图里：分享 → 复制链接）。|Type an address or name, or paste a Google Maps link (in Maps: Share → Copy link).')}</p>`}
   <p class="lbl">${t('Subtareas|子任务|Subtasks')}${d.subs.length?` · ${n}/${d.subs.length}`:''}</p>
   <div class="grp">${d.subs.map(s=>`<div class="sub${s.d?' dn':''}"><button class="sbox${s.d?' on':''}" data-sb="${s.id}" aria-label="${t('Marcar|勾选|Check')}">${s.d?I.chk:''}</button><input value="${esc(s.t)}" data-st="${s.id}" aria-label="${t('Subtarea|子任务|Subtask')}"><button class="x" data-sd="${s.id}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}
    <div class="sub"><input id="dSubNew" placeholder="+ ${t('Añadir subtarea|添加子任务|Add subtask')}" enterkeyhint="done"></div></div>
@@ -499,6 +518,16 @@ function openTodo(id,preset){
   const ns=sh.querySelector('#dSubNew');const addSub=()=>{const v=ns.value.trim();ns.value='';if(v){d.subs.push({id:uid(),t:v,d:false});draw();setTimeout(()=>$('#dSubNew').focus(),30)}};
   ns.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addSub()}};ns.onblur=()=>{if(ns.value.trim())addSub()};
   sh.querySelector('#dNotes').oninput=e=>d.notes=e.target.value;
+  const li=sh.querySelector('#dLoc');
+  const setLoc=v=>{v=v.trim();const um=v.match(/https?:\/\/\S+/);
+   if(um&&isMapsUrl(um[0])){const u=um[0],rest=v.replace(u,'').trim();let n=nameFromMaps(u)||rest;if(!n)n=(prompt(t('Nombre del lugar:|地点名称：|Name of the place:'),'')||'').trim();d.loc={n:n||'Google Maps',u}}
+   else if(v)d.loc={n:v,u:d.loc&&d.loc.u||''}
+   else delete d.loc;draw()};
+  li.oninput=()=>{const v=li.value;if(d.loc&&d.loc.u&&!/https?:\/\//.test(v)){d.loc.n=v.trim();if(!d.loc.n)delete d.loc}};
+  li.onchange=()=>setLoc(li.value);li.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();li.blur()}};
+  const lo=sh.querySelector('#dLocOpen');if(lo)lo.onclick=()=>window.open(mapsUrl(d.loc),'_blank','noopener');
+  const lx=sh.querySelector('#dLocX');if(lx)lx.onclick=()=>{delete d.loc;draw()};
+  const lf=sh.querySelector('#dLocFind');if(lf)lf.onclick=()=>{const v=li.value.trim();window.open(v?mapsUrl({n:v}):'https://www.google.com/maps','_blank','noopener')};
   sh.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>openLink(d.links.find(l=>l.id===b.dataset.lo)));
   sh.querySelectorAll('[data-ld]').forEach(b=>b.onclick=()=>{const l=d.links.find(l=>l.id===b.dataset.ld);if(!confirm(t('¿Quitar «|移除「|Remove «')+l.name+t('»?|」？|»?')))return;d.links=d.links.filter(x=>x!==l);if(l.file)d._rm=(d._rm||[]).concat(l.file);draw()});
   sh.querySelector('#dAddLink').onclick=()=>{let u=prompt(t('Pega el link (Gmail, Google Drive, web…):|粘贴链接（Gmail、Google Drive、网页…）：|Paste the link (Gmail, Google Drive, web…):'));if(!u)return;u=u.trim();if(!/^https?:\/\//i.test(u))u='https://'+u;let host='';try{host=new URL(u).hostname.replace(/^www\./,'')}catch(_){alert(t('Link no válido|链接无效|Invalid link'));return}
@@ -506,12 +535,12 @@ function openTodo(id,preset){
   sh.querySelector('#dAddFile').onclick=()=>{if(!tok){alert(t('Para subir archivos hace falta la clave para compartir (Ajustes).|上传文件需要同步密钥（设置）。|Uploading files needs the sharing key (Settings).'));return}const fi=$('#filein');fi.value='';fi.onchange=async()=>{const f=fi.files[0];if(!f)return;if(f.size>25e6){alert(t('Archivo demasiado grande (máx. 25 MB).|文件太大（最大 25 MB）。|File too large (max 25 MB).'));return}busy=true;draw();try{d.links.push(await uploadFile(f))}catch(e){alert(e.message==='clave'?t('La clave no tiene permiso para subir archivos.|密钥没有上传权限。|The key can’t upload files.'):t('No se ha podido subir. ¿Hay conexión?|上传失败，有网络吗？|Upload failed. Are you online?'))}busy=false;draw()};fi.click()};
   const du=sh.querySelector('#dUndone');if(du)du.onclick=()=>{if(save(true)){closeSheet();uncompleteTodo(d.id)}};
   const dn=sh.querySelector('#dDone');if(dn)dn.onclick=()=>{if(save(true)){closeSheet();completeTodo(d.id)}};
-  const dl=sh.querySelector('#dDel');if(dl)dl.onclick=()=>{if(!confirm(t('¿Eliminar este to-do?|删除这个任务？|Delete this to-do?')))return;removeTodo(ex);closeSheet();render();toast(t('Eliminado|已删除|Deleted'))};
+  const dl=sh.querySelector('#dDel');if(dl)dl.onclick=()=>{if(!confirm(t('¿Eliminar este to-do?|删除这个任务？|Delete this to-do?')))return;removeTodo(byId(d.id)||ex);closeSheet();render();toast(t('Eliminado|已删除|Deleted'))};
  }
  function save(quiet){
   d.title=d.title.trim();if(!d.title){alert(t('Escribe un título.|请输入标题。|Write a title.'));return false}
   (d._rm||[]).forEach(delFile);delete d._rm;
-  if(ex){Object.assign(ex,d);touch(ex)}else{const all=active();d.order=all.length?Math.min(...all.map(x=>x.order))-1:0;data.todos.push(d);touch(d)}
+  const cur=ex&&(byId(d.id)||ex);if(cur){d.gev=cur.gev;Object.assign(cur,d);touch(cur)}else{const all=active();d.order=all.length?Math.min(...all.map(x=>x.order))-1:0;data.todos.push(d);touch(d)}
   render();syncMirrors();if(!quiet)toast(t('Guardado|已保存|Saved'));return true;
  }
  openSheet('',()=>draw(),tryClose);
@@ -565,11 +594,12 @@ async function syncMirrors(){
   for(const x of data.todos){
    const want=x.gcal&&x.due&&!x.done&&!x.del,ev=x.gev;
    if(ev&&ev.cal!==myEmail())continue;
-   if(want&&(!ev||ev.due!==x.due||ev.title!==x.title)){
-    const body={summary:'☑ '+x.title,start:{date:x.due},end:{date:addDays(x.due,1)},description:'MG Family Planner',transparency:'transparent',extendedProperties:{private:{mgfp:x.id}},reminders:{useDefault:false,overrides:[{method:'popup',minutes:900}]}};
+   const lk=hasLoc(x)?x.loc.n+'|'+(x.loc.u||''):'';
+   if(want&&(!ev||ev.due!==x.due||ev.title!==x.title||(ev.loc||'')!==lk)){
+    const body={summary:'☑ '+x.title,start:{date:x.due},end:{date:addDays(x.due,1)},location:hasLoc(x)?x.loc.n:'',description:'MG Family Planner'+(hasLoc(x)?'\n📍 '+mapsUrl(x.loc):''),transparency:'transparent',extendedProperties:{private:{mgfp:x.id}},reminders:{useDefault:false,overrides:[{method:'popup',minutes:900}]}};
     let r;try{r=ev?await gapi('calendars/primary/events/'+encodeURIComponent(ev.id),{method:'PATCH',body:JSON.stringify(body)}):null}catch(e){if(e.message==='gauth')throw e;r=null}
     if(!r)r=await gapi('calendars/primary/events',{method:'POST',body:JSON.stringify(body)});
-    x.gev={id:r.id,cal:myEmail(),due:x.due,title:x.title};touch(x);changed=true;
+    x.gev={id:r.id,cal:myEmail(),due:x.due,title:x.title,loc:lk};touch(x);changed=true;
    }else if(!want&&ev){
     try{await gapi('calendars/primary/events/'+encodeURIComponent(ev.id),{method:'DELETE'})}catch(e){if(e.message==='gauth')throw e}
     x.gev=null;touch(x);changed=true;
@@ -704,7 +734,7 @@ function openSettings(){
  </div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v6</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v7</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
@@ -789,10 +819,10 @@ function openBday(id){
    if(!d.md){alert(t('Elige el día y el mes.|请选择日期和月份。|Pick the day and month.'));return}
    const [M,D]=d.md.split('-').map(Number);if(D>new Date(2024,M,0).getDate()){alert(t('Esa fecha no existe.|日期无效。|That date doesn’t exist.'));return}
    if(d.year&&(d.year.length!==4||+d.year>new Date().getFullYear())){alert(t('El año no es válido.|年份无效。|Invalid year.'));return}
-   if(ex){Object.assign(ex,d);touch(ex)}else{data.bdays.push(d);touch(d)}
+   const cur=ex&&(data.bdays.find(b=>b.id===d.id)||ex);if(cur){d.gev=cur.gev;Object.assign(cur,d);touch(cur)}else{data.bdays.push(d);touch(d)}
    closeSheet();render();syncMirrors();toast(t('Guardado|已保存|Saved'));
   };
-  if(g('#bdel'))g('#bdel').onclick=()=>{if(!confirm(t('¿Eliminar este cumpleaños?|删除这个生日？|Delete this birthday?')))return;ex.del=true;touch(ex);closeSheet();render();syncMirrors()};
+  if(g('#bdel'))g('#bdel').onclick=()=>{if(!confirm(t('¿Eliminar este cumpleaños?|删除这个生日？|Delete this birthday?')))return;const cur=data.bdays.find(b=>b.id===d.id)||ex;cur.del=true;touch(cur);closeSheet();render();syncMirrors()};
  },tryClose);
 }
 
