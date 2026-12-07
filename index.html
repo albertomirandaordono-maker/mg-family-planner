@@ -315,7 +315,7 @@ async function sync(){
  lastErr=err;syncing=false;render();
  if(again){again=false;sync()}else if(!err)syncMirrors();
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sync();if(tab==='cal')loadMonth(true)}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sync();clearBadge();if(tab==='cal')loadMonth(true)}});
 setInterval(()=>{if(document.visibilityState==='visible')sync()},30000);
 
 // ====== Archivos (repo privado) ======
@@ -718,6 +718,80 @@ function openEvent(e){
 }
 
 // ====== Ajustes ======
+// ====== Aviso diario (Web Push enviado por GitHub Actions desde el repo privado) ======
+const VAPID_PUBLIC='BBgiYDr6iUO9GGlCGd2z96VPaKyoslpaK0tVVyZ9a3Afg6SsLkejMeYGmwqYjNqp_Xq7aUx3q5aCcOv6LtMI8zI';
+const SUBSFILE='data/subs.json';
+const DEV=ls('mgfp-dev')||(()=>{const d=uid();ls('mgfp-dev',d);return d})();
+const pushCan=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const pushOn=()=>ls('mgfp-push')==='1';
+const myTz=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Madrid'}catch(_){return'Europe/Madrid'}};
+function b64u(s){const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+async function saveSub(entry){
+ for(let i=0;i<4;i++){
+  const r=await gh(SUBSFILE);let subs={},sha=null;
+  if(r.ok){const j=await r.json();sha=j.sha;try{subs=JSON.parse(dec(j.content))}catch(_){}}
+  else if(r.status!==404)throw new Error(r.status===401||r.status===403?'clave':'red');
+  if(entry)subs[DEV]=entry;else{if(!subs[DEV])return;delete subs[DEV]}
+  const q=await gh(SUBSFILE,{method:'PUT',body:JSON.stringify({message:'Aviso diario: '+(entry?'activar':'quitar')+' ('+(ME?who(ME):'?')+')',content:enc(JSON.stringify(subs,null,1)),...(sha?{sha}:{})})});
+  if(q.ok)return;if(q.status===409||q.status===422)continue;
+  throw new Error(q.status===401||q.status===403||q.status===404?'clave':'red');
+ }
+ throw new Error('red');
+}
+const subEntry=sub=>({who:ME||'',lang:L,tz:myTz(),upd:Date.now(),sub:sub.toJSON()});
+const subSig=e=>[e.who,e.lang,e.tz,e.sub.endpoint].join('|');
+async function enablePush(){
+ if(!tok)throw new Error('clave');
+ const perm=await Notification.requestPermission();
+ if(perm!=='granted')throw new Error('perm');
+ const reg=await navigator.serviceWorker.ready;
+ let sub=await reg.pushManager.getSubscription();
+ if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)});
+ const e=subEntry(sub);await saveSub(e);ls('mgfp-push','1');ls('mgfp-push-sig',subSig(e));
+}
+async function disablePush(){
+ ls('mgfp-push',null);ls('mgfp-push-sig',null);
+ try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}catch(_){}
+ await saveSub(null);
+}
+// Al abrir la app: si el aviso está activo, mantiene al día idioma, persona, zona horaria y suscripción
+async function checkPush(){
+ if(!pushOn()||!tok||!pushCan())return;
+ try{
+  if(Notification.permission!=='granted')return;
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)});
+  const e=subEntry(sub);if(subSig(e)!==ls('mgfp-push-sig')){await saveSub(e);ls('mgfp-push-sig',subSig(e))}
+ }catch(_){}
+}
+// El mismo texto que manda el aviso de las 8:30 (versión de la app, para «Ver ejemplo»)
+function digest(){
+ const td=today(),open=active().filter(x=>!x.done&&x.due),tt=open.filter(x=>x.due===td),late=open.filter(x=>x.due<td);
+ const y=+td.slice(0,4),bd=(data.bdays||[]).filter(b=>!b.del&&bdayDate(b,y)===td);
+ const tag=x=>x.who==='A'||x.who==='C'?' · '+who(x.who):'';const lines=[];
+ if(tt.length){lines.push(`📋 ${tt.length} ${tt.length>1?t('tareas para hoy|项今日任务|tasks for today'):t('tarea para hoy|项今日任务|task for today')}`);tt.slice(0,5).forEach(x=>lines.push('• '+x.title+tag(x)));if(tt.length>5)lines.push('… +'+(tt.length-5))}
+ if(late.length)lines.push(`⚠️ ${late.length} ${late.length>1?t('vencidas|项已过期|overdue'):t('vencida|项已过期|overdue')}: ${late.slice(0,3).map(x=>x.title).join(', ')}${late.length>3?'…':''}`);
+ bd.forEach(b=>{const age=b.year?y-+b.year:0;lines.push('🎂 '+t('Cumpleaños de |今天生日：|Birthday: ')+b.name+(age>0?` (${age})`:''))});
+ if(!lines.length)lines.push(t('Nada pendiente para hoy 🙌|今天没有待办 🙌|Nothing due today 🙌'));
+ let d=new Intl.DateTimeFormat(['es-ES','zh-CN','en-GB'][L],{weekday:'long',day:'numeric',month:'short'}).format(new Date());d=d.charAt(0).toUpperCase()+d.slice(1);
+ return{title:'☀️ '+t('Hoy|今天|Today')+' · '+d,body:lines.join('\n')};
+}
+async function previewPush(){
+ const m=digest();
+ try{if(Notification.permission==='granted'){const reg=await navigator.serviceWorker.ready;await reg.showNotification(m.title,{body:m.body,icon:'icon-192.png',tag:'mgfp-preview'});toast(t('Ejemplo enviado: mira arriba o en el centro de notificaciones.|示例已发送，请查看通知。|Sample sent: check your notifications.'));return}}catch(_){}
+ alert(m.title+'\n\n'+m.body);
+}
+function pushHTML(){
+ let st,btns='';
+ if(!pushCan()||!standalone())st=t('Para recibir avisos, abre la app desde su icono en la pantalla de inicio (iPhone con iOS 16.4 o más).|要接收通知，请从主屏幕图标打开应用（iOS 16.4 以上）。|To get notifications, open the app from its Home Screen icon (iOS 16.4 or later).');
+ else if(!tok)st=t('Hace falta la clave para compartir.|需要同步密钥。|The sharing key is needed.');
+ else if(Notification.permission==='denied')st=t('Los avisos están bloqueados. Actívalos en Ajustes del iPhone → Notificaciones → MG Planner.|通知被阻止。请在 iPhone 设置 → 通知 → MG Planner 中开启。|Notifications are blocked. Turn them on in iPhone Settings → Notifications → MG Planner.');
+ else st=pushOn()?'✓ '+t('Cada mañana a las 8:30 (hora de este móvil): tareas de hoy, vencidas y cumpleaños.|每天早上 8:30（本机时间）：今日任务、过期任务和生日。|Every morning at 8:30 (this phone’s time): today’s tasks, overdue and birthdays.'):t('Cada mañana a las 8:30, un aviso con las tareas y los cumpleaños del día.|每天早上 8:30 通知当天的任务和生日。|Every morning at 8:30, a note with the day’s tasks and birthdays.');
+ const can=pushCan()&&standalone()&&tok&&Notification.permission!=='denied';
+ return`<div class="row"><label for="pn">${t('Resumen diario a las 8:30|每天 8:30 摘要|Daily summary at 8:30')}</label><input type="checkbox" class="sw" id="pn"${pushOn()?' checked':''}${can||pushOn()?'':' disabled'}></div>
+ <div class="row col"><span style="font-size:14px">${st}</span><div class="quick"><button id="pv">${t('Ver ejemplo de hoy|查看今天的示例|See today’s example')}</button></div></div>`;
+}
 function openSettings(){
  const html=`<div class="shtop"><span></span><button class="tb strong" id="sx">${t('Listo|完成|Done')}</button></div><h2 style="margin:0 0 14px;font-size:22px">${t('Ajustes|设置|Settings')}</h2>
  <div class="grp">
@@ -732,20 +806,27 @@ function openSettings(){
   <div class="quick">${CID?(gOk()?`<button id="gd">${t('Desconectar|断开|Disconnect')}</button>`:`<button id="gc">${t('Conectar|连接|Connect')}</button><button id="gc2">${t('Otro método (si no funciona)|另一种方式|Other method (if it fails)')}</button>`):''}<button id="cid">${CID?t('Cambiar Client ID|更换 Client ID|Change Client ID'):t('Pegar Client ID|粘贴 Client ID|Paste Client ID')}</button></div></div>
   ${cals.map(c=>`<div class="row"><label for="cv-${esc(c.id)}" style="display:flex;align-items:center;gap:8px;min-width:0"><i class="dot" style="background:${calColor(c)};flex:none"></i><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.primary?t('Mi calendario|我的日历|My calendar'):c.name)}</span></label><input type="checkbox" class="sw" data-cv="${esc(c.id)}" id="cv-${esc(c.id)}"${hiddenCals.includes(c.id)?'':' checked'}></div>`).join('')}
  </div>
+ <p class="lbl">${t('Aviso diario|每日通知|Daily notification')}</p>
+ <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v7</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v8</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
-  sh.querySelectorAll('[data-me]').forEach(b=>b.onclick=()=>{ME=b.dataset.me;ls('mgfp-me',ME);render();openSettings()});
-  sh.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{L=+b.dataset.l;ls('mgfp-lang',String(L));document.documentElement.lang=['es','zh','en'][L];render();openSettings()});
+  sh.querySelectorAll('[data-me]').forEach(b=>b.onclick=()=>{ME=b.dataset.me;ls('mgfp-me',ME);render();openSettings();checkPush()});
+  sh.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{L=+b.dataset.l;ls('mgfp-lang',String(L));document.documentElement.lang=['es','zh','en'][L];render();openSettings();checkPush()});
   g('#setk').onclick=()=>{const v=prompt(t('Pega la clave para compartir (vacío para quitarla):|粘贴同步密钥（留空则删除）：|Paste the sharing key (empty to remove):'),tok);if(v===null)return;tok=v.trim();ls('mgfp-token',tok||null);lastErr='';sync().then(openSettings)};
   if(g('#cpk'))g('#cpk').onclick=async()=>{const u=location.origin+location.pathname+'#clave='+encodeURIComponent(tok);try{await navigator.clipboard.writeText(u);toast(t('Enlace copiado. Envíalo solo a Chloe.|链接已复制，只发给对方。|Link copied. Only send it to the other person.'))}catch(_){prompt(t('Copia este enlace:|复制此链接：|Copy this link:'),u)}};
   if(g('#gc'))g('#gc').onclick=()=>{closeSheet();gConnect()};
   if(g('#gc2'))g('#gc2').onclick=gConnectRedirect;
   if(g('#gd'))g('#gd').onclick=()=>{gDisconnect();openSettings()};
   g('#cid').onclick=()=>{askCID();openSettings()};
+  g('#pv').onclick=previewPush;
+  g('#pn').onchange=async e=>{const on=e.target.checked;e.target.disabled=true;
+   try{if(on){await enablePush();toast(t('Listo: mañana a las 8:30 recibirás el primer aviso.|好了：明天 8:30 会收到第一条通知。|Done: you’ll get the first note tomorrow at 8:30.'))}else{await disablePush();toast(t('Aviso diario desactivado.|已关闭每日通知。|Daily notification off.'))}}
+   catch(err){if(on){ls('mgfp-push',null)}alert(err.message==='perm'?t('Sin permiso para avisos. Si no salió la pregunta, actívalos en Ajustes del iPhone → Notificaciones → MG Planner.|没有通知权限。请在 iPhone 设置 → 通知 → MG Planner 中开启。|No permission for notifications. Turn them on in iPhone Settings → Notifications → MG Planner.'):err.message==='clave'?t('Hace falta la clave para compartir con permiso de escritura.|需要有写入权限的同步密钥。|The sharing key with write access is needed.'):t('No se ha podido guardar. ¿Hay conexión?|保存失败，有网络吗？|Couldn’t save. Are you online?'))}
+   openSettings()};
   sh.querySelectorAll('[data-cv]').forEach(i=>i.onchange=()=>{const id=i.dataset.cv;hiddenCals=i.checked?hiddenCals.filter(x=>x!==id):hiddenCals.concat(id);ls('mgfp-cals-hidden',JSON.stringify(hiddenCals));evs={};loadMonth(true)});
   sh.querySelectorAll('[data-cn]').forEach(i=>i.onchange=()=>{const v=i.value.trim(),old=data.cats[+i.dataset.cn];if(!v||v===old){i.value=old;return}data.cats[+i.dataset.cn]=v;data.todos.forEach(x=>{if(x.cat===old){x.cat=v;touch(x)}});touchCats();render()});
   sh.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>{const c=data.cats[+b.dataset.cd];if(!confirm(t('¿Quitar la categoría «|删除类别「|Remove category «')+c+t('»? Los to-dos la mantienen.|」？任务会保留它。|»? To-dos keep it.')))return;data.cats.splice(+b.dataset.cd,1);touchCats();render();openSettings()});
@@ -849,6 +930,8 @@ render();sync();
 if(gOk()){if(!cals.length)afterG();else if(tab==='cal')loadMonth()}
 setTimeout(()=>{$('#splash').classList.add('out');setTimeout(()=>{$('#splash').remove();if(!ME)askMe()},500)},900);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+function clearBadge(){try{navigator.clearAppBadge&&navigator.clearAppBadge().catch(()=>{})}catch(_){}}
+clearBadge();setTimeout(checkPush,3000);
 </script>
 </body>
 </html>
