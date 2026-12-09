@@ -46,6 +46,26 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 .chk{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid #8195AC;background:none;margin:1px 6px 0 0;padding:0;display:flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s}
 .tview{display:flex;margin:6px 20px 4px;background:#DCE5EF;border-radius:11px;padding:3px}
 .tview button{flex:1;border:none;background:none;height:36px;border-radius:9px;font-size:14px;font-weight:600;color:var(--mut)}
+.tview button{white-space:nowrap;padding:0 6px}
+.tview button.sc{flex:0 0 50px;font-size:17px}
+.score{margin:12px 16px 0;display:flex;flex-direction:column;gap:12px}
+.scard{background:var(--card);border-radius:16px;padding:16px}
+.scard h3{margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut)}
+.duel{display:flex;align-items:center;justify-content:space-around;text-align:center}
+.duel .p{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:110px}
+.duel .bnum{font-size:44px;font-weight:800;line-height:1}
+.duel .av2{width:54px;height:54px;border-radius:50%;color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;position:relative}
+.duel .crown{position:absolute;top:-20px;font-size:22px}
+.duel .vs{color:var(--mut);font-weight:700}
+.smsg{text-align:center;margin:12px 0 0;font-weight:600;color:var(--ink)}
+.srow{display:grid;grid-template-columns:92px 1fr;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px solid #E6ECF3}
+.srow:last-child{border-bottom:none}
+.srow .lab{font-size:14px;font-weight:600;color:var(--ink)}
+.bars{display:flex;flex-direction:column;gap:5px}
+.bar2{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.bar2 i{display:block;height:10px;border-radius:5px;min-width:4px}
+.bar2 span{min-width:22px}
+
 .tview button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(31,53,80,.15)}
 .card{transition:opacity .45s,background .45s}
 .card.fading,.card.isdone{background:#EEF1F5!important}
@@ -295,7 +315,7 @@ function schedSync(){clearTimeout(syncT);syncT=setTimeout(sync,700)}
 function mergeList(rl,ll){
  const m=new Map((rl||[]).map(x=>[x.id,x]));
  for(const x of ll||[]){if(dirty[x.id]){const r=m.get(x.id);if(!r||(x.upd||0)>=(r.upd||0))m.set(x.id,x)}}
- const old=Date.now()-60*864e5;return [...m.values()].filter(x=>!(x.del&&(x.upd||0)<old));
+ const old=Date.now()-60*864e5;return [...m.values()].filter(x=>!(x.del&&!x.done&&(x.upd||0)<old));
 }
 function merge(remote){
  let cats=remote.cats||DEFAULT_CATS.slice(),catsUpd=remote.catsUpd||0;
@@ -436,18 +456,35 @@ function statusLine(){
  if(syncing&&!lastOk)return`<p class="status">${t('Sincronizando…|同步中…|Syncing…')}</p>`;
  return`<p class="status">${t('Compartido con la clave ✓|已同步 ✓|Shared ✓')}</p>`;
 }
+// Marcador: tareas completadas por cada uno (las de «Ambos» cuentan para los dos)
+function scoreHTML(){
+ const dn=data.todos.filter(x=>x.done),td=today(),wd=(new Date().getDay()+6)%7,wk=addDays(td,-wd),mo=td.slice(0,8)+'01';
+ const P=[['Hoy|今天|Today',d=>d===td],['Esta semana|本周|This week',d=>d>=wk],['Este mes|本月|This month',d=>d>=mo],['Total|总计|Total',()=>true]];
+ const cnt=(w,f)=>dn.filter(x=>(x.who||'').includes(w)&&f(ymd(new Date(doneTs(x))))).length;
+ const rows=P.map(([n,f])=>[n,cnt('A',f),cnt('C',f)]);
+ const [,wa,wc]=rows[1],lead=wa===wc?'':wa>wc?'A':'C',diff=Math.abs(wa-wc);
+ const msg=!wa&&!wc?t('Esta semana aún no hay tareas completadas. ¡A por la primera!|本周还没有完成的任务，加油！|No tasks done this week yet. Go for the first one!'):
+  !lead?t('¡Empate esta semana! 🤝|本周打平！🤝|It’s a tie this week! 🤝'):
+  `${who(lead)} ${t('va ganando por|领先|is ahead by')} ${diff} ${diff>1?t('tareas|项|tasks'):t('tarea|项|task')} 🔥`;
+ const pl=w=>`<div class="p"><div class="av2" style="background:${COL[w]}">${lead===w?'<span class="crown">👑</span>':''}${w}</div><b>${who(w)}</b><span class="bnum" style="color:${COL[w]}">${w==='A'?wa:wc}</span></div>`;
+ const max=Math.max(1,...rows.map(r=>Math.max(r[1],r[2])));
+ return`<div class="score"><div class="scard"><h3>🏆 ${t('Esta semana|本周|This week')}</h3><div class="duel">${pl('A')}<span class="vs">vs</span>${pl('C')}</div><p class="smsg">${msg}</p></div>
+ <div class="scard">${rows.map(([n,a,c])=>`<div class="srow"><span class="lab">${t(n)}</span><div class="bars">${[['A',a],['C',c]].map(([w,v])=>`<div class="bar2"><i style="width:${Math.round(v/Math.max(max,1)*100)}%;background:${COL[w]}"></i><span style="color:${COL[w]}">${v}</span></div>`).join('')}</div></div>`).join('')}
+ <p class="hint" style="margin:10px 0 0">${t('Cuentan las tareas completadas de cada uno; las de «Ambos» suman a los dos.|统计每人完成的任务；「两人」的任务两人都算。|Counts each person’s completed tasks; «Both» tasks count for both.')}</p></div></div>`;
+}
 function renderTodos(){
- const v=$('#v-todos'),list=visible(),all=active(),nDone=data.todos.filter(x=>x.done&&!x.del).length,dv=todoView==='done';
+ const v=$('#v-todos'),list=visible(),all=active(),nDone=data.todos.filter(x=>x.done&&!x.del).length,dv=todoView==='done',sv=todoView==='score';
  const catOpts=data.cats.map(c=>`<option value="${esc(c)}"${c===catF?' selected':''}>${esc(c)}</option>`).join('');
  v.innerHTML=`<div class="hd"><div><small>${fmtLong(today())}</small><h1>To-dos</h1></div><div class="hb">${langBtn()}<button class="ib" id="setb" aria-label="${t('Ajustes|设置|Settings')}">${I.gear}</button></div></div>${statusLine()}
- <div class="tview" role="tablist"><button role="tab" data-v="open" class="${dv?'':'on'}" aria-selected="${!dv}">${t('Pendientes|待办|Pending')} (${all.length})</button><button role="tab" data-v="done" class="${dv?'on':''}" aria-selected="${dv}">✓ ${t('Completadas|已完成|Completed')} (${nDone})</button></div>
+ <div class="tview" role="tablist"><button role="tab" data-v="open" class="${dv||sv?'':'on'}" aria-selected="${!dv&&!sv}">${t('Pendientes|待办|Pending')} (${all.length})</button><button role="tab" data-v="done" class="${dv?'on':''}" aria-selected="${dv}">✓ ${t('Completadas|已完成|Completed')} (${nDone})</button><button role="tab" data-v="score" class="sc${sv?' on':''}" aria-selected="${sv}" aria-label="${t('Marcador|比分|Score')}">🏆</button></div>
+ ${sv?scoreHTML():`
  <div class="chips"><button class="chip${filter==='all'?' on':''}" data-f="all">${t('Todos|全部|All')}</button><button class="chip${filter==='me'?' on':''}" data-f="me">${t('Míos|我的|Mine')}</button><button class="chip${filter==='other'?' on':''}" data-f="other">${L===2?who(OTHER())+'’s':L===1?who(OTHER())+'的':'De '+who(OTHER())}</button><select class="chip${catF?' on':''}" id="catf" aria-label="${t('Categoría|类别|Category')}"><option value="">${t('Categoría|类别|Category')}</option>${catOpts}</select><button class="chip" id="sortb"${dv?' hidden':''}>⇅ ${sortMode==='date'?t('Por fecha|按日期|By date'):t('Por prioridad|按优先级|By priority')}</button></div>
  <div id="list">${listHTML(list)||`<p class="empty">${dv?t('Todavía no hay tareas completadas.|还没有已完成的任务。|No completed tasks yet.'):all.length?t('Nada con este filtro.|此筛选下没有任务。|Nothing with this filter.'):t('No hay to-dos. Toca + para crear uno.|还没有任务，点 + 新建。|No to-dos yet. Tap + to add one.')}</p>`}</div>
- ${dv&&list.length?`<button class="clearb" id="clearb">${t('Borrar todas las completadas|删除所有已完成|Delete all completed')}</button>`:''}`;
+ ${dv&&list.length?`<button class="clearb" id="clearb">${t('Borrar todas las completadas|删除所有已完成|Delete all completed')}</button>`:''}`}`;
  bindHeader(v);
  v.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;renderTodos()});
- v.querySelector('#catf').onchange=e=>{catF=e.target.value;renderTodos()};
- v.querySelector('#sortb').onclick=()=>{sortMode=sortMode==='date'?'prio':'date';ls('mgfp-sort',sortMode);renderTodos();toast(sortMode==='date'?t('Ordenados por deadline|按截止日期排序|Sorted by deadline'):t('Por prioridad: arrastra desde ⋮⋮ para reordenar|按优先级：拖动 ⋮⋮ 排序|By priority: drag ⋮⋮ to reorder'))};
+ const cf=v.querySelector('#catf');if(cf)cf.onchange=e=>{catF=e.target.value;renderTodos()};
+ const sb=v.querySelector('#sortb');if(sb)sb.onclick=()=>{sortMode=sortMode==='date'?'prio':'date';ls('mgfp-sort',sortMode);renderTodos();toast(sortMode==='date'?t('Ordenados por deadline|按截止日期排序|Sorted by deadline'):t('Por prioridad: arrastra desde ⋮⋮ para reordenar|按优先级：拖动 ⋮⋮ 排序|By priority: drag ⋮⋮ to reorder'))};
  v.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{todoView=b.dataset.v;renderTodos();scrollTo(0,0)});
  const cb=v.querySelector('#clearb');if(cb)cb.onclick=()=>{if(!confirm(t('¿Borrar definitivamente todas las tareas completadas que se ven aquí?|永久删除这里显示的所有已完成任务？|Delete for good all completed tasks shown here?')))return;list.forEach(removeTodo);render()};
 }
@@ -1056,7 +1093,7 @@ function openSettings(){
  <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v15</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v16</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
