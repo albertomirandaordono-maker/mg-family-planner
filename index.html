@@ -58,6 +58,19 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 .duel .crown{position:absolute;top:-20px;font-size:22px}
 .duel .vs{color:var(--mut);font-weight:700}
 .smsg{text-align:center;margin:12px 0 0;font-weight:600;color:var(--ink)}
+.wkch{display:flex;gap:6px;margin-top:16px;padding-top:14px;border-top:1px solid #E6ECF3}
+.wd{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--mut)}
+.wd .cols{height:56px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}
+.wd .cols i{width:9px;border-radius:3px 3px 0 0;min-height:2px}
+.wd b{font-size:11px}
+.wd.td span{color:var(--ink);font-weight:800}
+.wd.fut{opacity:.4}
+.wins{margin:0 0 6px;font-size:14px}
+.pw{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #E6ECF3;font-size:14px}
+.pw:last-child{border-bottom:none}
+.pw .lab{flex:1;color:var(--ink)}
+.pw .res{font-size:16px}
+.pw .win{min-width:92px;text-align:right;font-weight:600}
 .srow{display:grid;grid-template-columns:92px 1fr;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px solid #E6ECF3}
 .srow:last-child{border-bottom:none}
 .srow .lab{font-size:14px;font-weight:600;color:var(--ink)}
@@ -456,21 +469,29 @@ function statusLine(){
  if(syncing&&!lastOk)return`<p class="status">${t('Sincronizando…|同步中…|Syncing…')}</p>`;
  return`<p class="status">${t('Compartido con la clave ✓|已同步 ✓|Shared ✓')}</p>`;
 }
-// Marcador: tareas completadas por cada uno (las de «Ambos» cuentan para los dos)
+// Marcador semanal: tareas completadas por cada uno (las de «Ambos» cuentan para los dos), semanas de lunes a domingo
 function scoreHTML(){
- const dn=data.todos.filter(x=>x.done),td=today(),wd=(new Date().getDay()+6)%7,wk=addDays(td,-wd),mo=td.slice(0,8)+'01';
- const P=[['Hoy|今天|Today',d=>d===td],['Esta semana|本周|This week',d=>d>=wk],['Este mes|本月|This month',d=>d>=mo],['Total|总计|Total',()=>true]];
- const cnt=(w,f)=>dn.filter(x=>(x.who||'').includes(w)&&f(ymd(new Date(doneTs(x))))).length;
- const rows=P.map(([n,f])=>[n,cnt('A',f),cnt('C',f)]);
- const [,wa,wc]=rows[1],lead=wa===wc?'':wa>wc?'A':'C',diff=Math.abs(wa-wc);
+ const dn=data.todos.filter(x=>x.done),td=today(),wd=(new Date().getDay()+6)%7,wk=addDays(td,-wd);
+ const cnt=(w,from,to)=>dn.filter(x=>{const d=ymd(new Date(doneTs(x)));return(x.who||'').includes(w)&&d>=from&&d<=to}).length;
+ const wa=cnt('A',wk,td),wc=cnt('C',wk,td),lead=wa===wc?'':wa>wc?'A':'C',diff=Math.abs(wa-wc);
  const msg=!wa&&!wc?t('Esta semana aún no hay tareas completadas. ¡A por la primera!|本周还没有完成的任务，加油！|No tasks done this week yet. Go for the first one!'):
   !lead?t('¡Empate esta semana! 🤝|本周打平！🤝|It’s a tie this week! 🤝'):
   `${who(lead)} ${t('va ganando por|领先|is ahead by')} ${diff} ${diff>1?t('tareas|项|tasks'):t('tarea|项|task')} 🔥`;
  const pl=w=>`<div class="p"><div class="av2" style="background:${COL[w]}">${lead===w?'<span class="crown">👑</span>':''}${w}</div><b>${who(w)}</b><span class="bnum" style="color:${COL[w]}">${w==='A'?wa:wc}</span></div>`;
- const max=Math.max(1,...rows.map(r=>Math.max(r[1],r[2])));
- return`<div class="score"><div class="scard"><h3>🏆 ${t('Esta semana|本周|This week')}</h3><div class="duel">${pl('A')}<span class="vs">vs</span>${pl('C')}</div><p class="smsg">${msg}</p></div>
- <div class="scard">${rows.map(([n,a,c])=>`<div class="srow"><span class="lab">${t(n)}</span><div class="bars">${[['A',a],['C',c]].map(([w,v])=>`<div class="bar2"><i style="width:${Math.round(v/Math.max(max,1)*100)}%;background:${COL[w]}"></i><span style="color:${COL[w]}">${v}</span></div>`).join('')}</div></div>`).join('')}
- <p class="hint" style="margin:10px 0 0">${t('Cuentan las tareas completadas de cada uno; las de «Ambos» suman a los dos.|统计每人完成的任务；「两人」的任务两人都算。|Counts each person’s completed tasks; «Both» tasks count for both.')}</p></div></div>`;
+ // Día a día de esta semana
+ const days=[...Array(7)].map((_,i)=>{const d=addDays(wk,i);return[d,cnt('A',d,d),cnt('C',d,d)]});
+ const dmax=Math.max(1,...days.map(r=>Math.max(r[1],r[2])));
+ const dayHTML=`<div class="wkch">${days.map(([d,a,c])=>`<div class="wd${d===td?' td':''}${d>td?' fut':''}"><div class="cols"><i style="height:${a/dmax*100}%;background:${COL.A}"></i><i style="height:${c/dmax*100}%;background:${COL.C}"></i></div><b>${a||c?`<span style="color:${COL.A}">${a}</span>·<span style="color:${COL.C}">${c}</span>`:'&nbsp;'}</b><span>${t(WD[parseD(d).getDay()]).slice(0,L===1?2:3)}</span></div>`).join('')}</div>`;
+ // Semanas anteriores (desde la primera tarea completada, como mucho 12)
+ const first=dn.length?ymd(new Date(Math.min(...dn.map(doneTs)))):td;const past=[];
+ for(let i=1;i<=12;i++){const s0=addDays(wk,-7*i),e0=addDays(s0,6);if(e0<first)break;past.push([s0,e0,cnt('A',s0,e0),cnt('C',s0,e0)])}
+ const wins={A:past.filter(r=>r[2]>r[3]).length,C:past.filter(r=>r[3]>r[2]).length};
+ const pastHTML=past.length?`<div class="scard"><h3>📅 ${t('Semanas anteriores|往周|Past weeks')}</h3>
+  <p class="wins">${t('Semanas ganadas|获胜周数|Weeks won')}: <b style="color:${COL.A}">${who('A')} ${wins.A}</b> · <b style="color:${COL.C}">${who('C')} ${wins.C}</b></p>
+  ${past.map(([s0,e0,a,c])=>`<div class="pw"><span class="lab">${fmtShort(s0)} – ${fmtShort(e0)}</span><span class="res"><b style="color:${COL.A}">${a}</b> – <b style="color:${COL.C}">${c}</b></span><span class="win">${a===c?'🤝':'👑 '+who(a>c?'A':'C')}</span></div>`).join('')}</div>`:'';
+ return`<div class="score"><div class="scard"><h3>🏆 ${t('Esta semana|本周|This week')} · ${fmtShort(wk)} – ${fmtShort(addDays(wk,6))}</h3><div class="duel">${pl('A')}<span class="vs">vs</span>${pl('C')}</div><p class="smsg">${msg}</p>${dayHTML}</div>
+ ${pastHTML}
+ <p class="hint" style="margin:0 6px">${t('Cada lunes empieza una semana nueva. Cuentan las tareas completadas de cada uno; las de «Ambos» suman a los dos.|每周一开始新的一周。统计每人完成的任务；「两人」的任务两人都算。|A new week starts every Monday. Counts each person’s completed tasks; «Both» tasks count for both.')}</p></div>`;
 }
 function renderTodos(){
  const v=$('#v-todos'),list=visible(),all=active(),nDone=data.todos.filter(x=>x.done&&!x.del).length,dv=todoView==='done',sv=todoView==='score';
@@ -1093,7 +1114,7 @@ function openSettings(){
  <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v16</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v17</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
