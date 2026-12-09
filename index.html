@@ -285,7 +285,21 @@ const API='https://api.github.com/repos/'+REPO+'/contents/';
 const DATAFILE='data/todos.json';
 const DEFAULT_CATS=['Casa','Leo','Mateo','Familia','Viajes','Compras','Papeles','Trabajo'];
 const COL={A:'#2F6DB5',C:'#B5541F',AC:'#2F7D5B'};
-const FACE={A:'face-a.svg',C:'face-c.svg'};
+// Caras: se guardan en el repo PRIVADO (caras/face-a.jpg, face-c.jpg) y se cachean en el móvil. Sin clave, salen las iniciales.
+const iniSVG=w=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><circle cx="30" cy="30" r="30" fill="${COL[w]}"/><text x="30" y="39" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif" font-size="26" font-weight="800" fill="#fff">${w}</text></svg>`);
+const FACE={A:iniSVG('A'),C:iniSVG('C')};
+async function loadFaces(){
+ let ch=false;
+ for(const w of['A','C']){try{const b=await kv('face-'+w);if(b instanceof Blob){FACE[w]=URL.createObjectURL(b);ch=true}}catch(_){}}
+ if(ch)render();
+ if(!tok)return;ch=false;
+ for(const w of['A','C']){try{
+  const r=await gh('caras/face-'+w.toLowerCase()+'.jpg');if(!r.ok)continue;const j=await r.json();
+  if(j.sha===ls('mgfp-face-'+w)&&FACE[w].startsWith('blob:'))continue;
+  const bin=atob(j.content.replace(/\n/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const b=new Blob([u],{type:'image/jpeg'});await kv('face-'+w,b);ls('mgfp-face-'+w,j.sha);FACE[w]=URL.createObjectURL(b);ch=true}catch(_){}}
+ if(ch)render();
+}
 const faceImg=w=>`<img src="${FACE[w]}" alt="">`;
 const avHTML=(w,lbl)=>`<span class="av face"${lbl?` aria-label="${lbl}"`:''}>${(w==='AC'?['A','C']:[FACE[w]?w:'A']).map(faceImg).join('')}</span>`;
 // Iconos y colores por categoría, como en la app de gastos (iconos de línea de Lucide, licencia ISC)
@@ -1190,13 +1204,13 @@ function openSettings(){
  <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v19</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v21</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
   sh.querySelectorAll('[data-me]').forEach(b=>b.onclick=()=>{ME=b.dataset.me;ls('mgfp-me',ME);render();openSettings();checkPush()});
   sh.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{L=+b.dataset.l;ls('mgfp-lang',String(L));document.documentElement.lang=['es','zh','en'][L];render();openSettings();checkPush()});
-  g('#setk').onclick=()=>{const v=prompt(t('Pega la clave para compartir (vacío para quitarla):|粘贴同步密钥（留空则删除）：|Paste the sharing key (empty to remove):'),tok);if(v===null)return;tok=v.trim();ls('mgfp-token',tok||null);lastErr='';sync().then(openSettings)};
+  g('#setk').onclick=()=>{const v=prompt(t('Pega la clave para compartir (vacío para quitarla):|粘贴同步密钥（留空则删除）：|Paste the sharing key (empty to remove):'),tok);if(v===null)return;tok=v.trim();ls('mgfp-token',tok||null);lastErr='';sync().then(openSettings);loadFaces()};
   if(g('#cpk'))g('#cpk').onclick=async()=>{const u=location.origin+location.pathname+'#clave='+encodeURIComponent(tok);try{await navigator.clipboard.writeText(u);toast(t('Enlace copiado. Envíalo solo a Chloe.|链接已复制，只发给对方。|Link copied. Only send it to the other person.'))}catch(_){prompt(t('Copia este enlace:|复制此链接：|Copy this link:'),u)}};
   if(g('#gc'))g('#gc').onclick=()=>{closeSheet();gConnect()};
   if(g('#gc2'))g('#gc2').onclick=gConnectRedirect;
@@ -1311,7 +1325,7 @@ function render(){
  if(tab==='todos')renderTodos();else if(tab==='bd')renderBdays();else renderCal();
 }
 // Arranque
-render();sync();
+render();sync();loadFaces();
 if(gOk()){if(!cals.length)afterG();else if(tab==='cal')loadMonth()}
 setTimeout(()=>{$('#splash').classList.add('out');setTimeout(()=>{$('#splash').remove();if(!ME)askMe()},500)},900);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
