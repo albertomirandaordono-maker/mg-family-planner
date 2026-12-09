@@ -66,6 +66,9 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 .ci{width:19px;height:19px;flex:none}
 .sec{margin:10px 6px 0;font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
 .sec.late{color:var(--late)}
+.sec.done{color:var(--ok)}
+.donesum{margin:6px 6px 2px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--ok) 12%,#fff);color:var(--ok);font-size:14px}
+.donesum b{font-size:18px}
 .catpick{display:flex;flex-wrap:wrap;gap:6px}
 .catpick button{display:flex;align-items:center;gap:6px;border:1px solid #CBD6E3;background:#fff;border-radius:999px;height:36px;padding:0 12px 0 9px;font-size:13px;color:var(--ink)}
 .catpick button .ci{width:17px;height:17px;color:var(--tc)}
@@ -399,17 +402,26 @@ function dueInfo(d,tm,end,appt){if(!d)return null;const td=today(),h=tm?' '+tm+(
  if(d===td)return tm&&(end||tm)<=nowHM()?{c:'late',t:(appt?t('Hoy (ya pasó)|今天（已过）|Today (past)'):t('Venció hoy|今天已过期|Overdue today'))+h}:{c:'today',t:t('Hoy|今天|Today')+h};
  if(d===addDays(td,1))return{c:'soon',t:t('Mañana|明天|Tomorrow')+h};return{c:'soon',t:fmtDay(d)+(tm?' · '+tm:'')}}
 const REP={w:'cada semana|每周|weekly',m:'cada mes|每月|monthly',y:'cada año|每年|yearly'};
-function visible(){if(todoView==='done')return data.todos.filter(x=>x.done&&!x.del).filter(x=>filter==='me'?x.who.includes(ME||'A'):filter==='other'?x.who.includes(OTHER()):true).filter(x=>!catF||x.cat===catF).sort((a,b)=>b.done-a.done);return active().filter(x=>filter==='me'?x.who.includes(ME||'A'):filter==='other'?x.who.includes(OTHER()):true).filter(x=>!catF||x.cat===catF).sort((a,b)=>sortMode==='date'?(dueKey(a)<dueKey(b)?-1:dueKey(a)>dueKey(b)?1:a.order-b.order):a.order-b.order)}
+function visible(){if(todoView==='done')return data.todos.filter(x=>x.done&&!x.del).filter(x=>filter==='me'?x.who.includes(ME||'A'):filter==='other'?x.who.includes(OTHER()):true).filter(x=>!catF||x.cat===catF).sort((a,b)=>doneTs(b)-doneTs(a));return active().filter(x=>filter==='me'?x.who.includes(ME||'A'):filter==='other'?x.who.includes(OTHER()):true).filter(x=>!catF||x.cat===catF).sort((a,b)=>sortMode==='date'?(dueKey(a)<dueKey(b)?-1:dueKey(a)>dueKey(b)?1:a.order-b.order):a.order-b.order)}
 function secOf(d){if(!d)return'none';const td=today();if(d<td)return'late';if(d===td)return'today';if(d===addDays(td,1))return'tom';if(d<=addDays(td,7))return'week';return'later'}
 const SECN={late:'Vencidos|已过期|Overdue',today:'Hoy|今天|Today',tom:'Mañana|明天|Tomorrow',week:'Próximos 7 días|未来 7 天|Next 7 days',later:'Más adelante|以后|Later',none:'Sin fecha|无日期|No date'};
-function listHTML(list){if(sortMode!=='date'||todoView==='done')return list.map(cardHTML).join('');let out='',cur=null;for(const x of list){const s=secOf(x.due);if(s!==cur){const nd=s==='today'?list.filter(y=>secOf(y.due)==='today'&&!isAppt(y)).reduce((n,y)=>n+(+y.need||0),0):0;out+=`<p class="sec${s==='late'?' late':''}">${t(SECN[s])}${nd?` · ⏳ ${fmtDur(nd)}`:''}</p>`;cur=s}out+=cardHTML(x)}return out}
+const doneTs=x=>typeof x.done==='number'&&x.done>1e12?x.done:(x.upd||0);
+function doneHTML(list){
+ if(!list.length)return'';const td=today(),wk=addDays(td,-6);let out='',cur=null;
+ const n7=list.filter(x=>ymd(new Date(doneTs(x)))>=wk).length,nt=list.filter(x=>ymd(new Date(doneTs(x)))===td).length;
+ out+=`<div class="donesum"><b>🎉 ${nt}</b> ${t('hoy|今天|today')} · <b>${n7}</b> ${t('en los últimos 7 días|最近 7 天|in the last 7 days')}</div>`;
+ for(const x of list){const d=ymd(new Date(doneTs(x)));if(d!==cur){cur=d;const n=list.filter(y=>ymd(new Date(doneTs(y)))===d).length;
+  out+=`<p class="sec done">${d===td?t('Hoy|今天|Today'):d===addDays(td,-1)?t('Ayer|昨天|Yesterday'):fmtDay(d)} · ✓ ${n}</p>`}out+=cardHTML(x)}
+ return out;
+}
+function listHTML(list){if(todoView==='done')return doneHTML(list);if(sortMode!=='date')return list.map(cardHTML).join('');let out='',cur=null;for(const x of list){const s=secOf(x.due);if(s!==cur){const nd=s==='today'?list.filter(y=>secOf(y.due)==='today'&&!isAppt(y)).reduce((n,y)=>n+(+y.need||0),0):0;out+=`<p class="sec${s==='late'?' late':''}">${t(SECN[s])}${nd?` · ⏳ ${fmtDur(nd)}`:''}</p>`;cur=s}out+=cardHTML(x)}return out}
 const PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
 const isMapsUrl=u=>/^https?:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(u);
 const nameFromMaps=u=>{const m=u.match(/\/maps\/(?:place|search)\/([^/@?]+)/);try{return m?decodeURIComponent(m[1].replace(/\+/g,' ')).trim():''}catch(_){return''}};
 const mapsUrl=l=>l.u||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.n);
 const hasLoc=x=>x.loc&&(x.loc.n||x.loc.u);
 function cardHTML(x){
- if(x.done)return `<div class="card tint isdone nohdl" style="${tcv(x.cat)}" data-id="${x.id}"><button class="chk on" aria-label="${t('Volver a pendiente|恢复为待办|Mark as pending')}">${I.chk}</button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta"><span class="ex">✓ ${t('Completada el|完成于|Completed on')} ${fmtShort(ymd(new Date(x.done)))}</span>${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}</div></div><span class="av" style="background:${COL[x.who]||COL.AC}">${x.who==='AC'?'A+C':x.who}</span></div>`;
+ if(x.done)return `<div class="card tint isdone nohdl" style="${tcv(x.cat)}" data-id="${x.id}"><button class="chk on" aria-label="${t('Volver a pendiente|恢复为待办|Mark as pending')}">${I.chk}</button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta"><span class="ex">✓ ${fmtTime(new Date(doneTs(x)).toISOString())}</span>${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}</div></div><span class="av" style="background:${COL[x.who]||COL.AC}">${x.who==='AC'?'A+C':x.who}</span></div>`;
  const ap=isAppt(x),d=dueInfo(x.due,x.time,ap?x.end:'',ap),subs=x.subs||[],links=x.links||[];let ex=[];
  if(!ap&&x.need)ex.push('⏳ '+fmtDur(x.need));
  if(subs.length)ex.push(`${subs.filter(s=>s.d).length}/${subs.length} ${t('subtareas|子任务|subtasks')}`);
@@ -1044,7 +1056,7 @@ function openSettings(){
  <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v14</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v15</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
