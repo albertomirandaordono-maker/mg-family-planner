@@ -72,6 +72,7 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 .catpick button.on{background:color-mix(in srgb,var(--tc) 15%,#fff);border-color:var(--tc);font-weight:600}
 .sub .cic{width:30px;height:30px;border-radius:8px}.sub .cic .ci{width:16px;height:16px}
 .ex{color:var(--mut)}
+.kindc{background:#1F3550;color:#fff;border-radius:6px;padding:2px 7px;font-weight:600}
 .locc{border:none;background:#fff;color:var(--acc);border-radius:6px;padding:2px 7px 2px 5px;font:600 12px/1.3 inherit;display:inline-flex;align-items:center;gap:3px;max-width:190px;box-shadow:inset 0 0 0 1px #D4DEEA}
 .locc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .locc svg,.locb svg{width:13px;height:13px;flex:none}
@@ -388,15 +389,20 @@ function bindHeader(root){root.querySelector('#langb').onclick=()=>{L=(L+1)%3;ls
 // ====== Pestaña To-dos ======
 const nowHM=()=>{const n=new Date();return pad(n.getHours())+':'+pad(n.getMinutes())};
 const dueKey=x=>(x.due||'9999')+' '+(x.time||'99:99');
-function dueInfo(d,tm){if(!d)return null;const td=today(),h=tm?' '+tm:'';
- if(d<td)return{c:'late',t:t('Venció|已过期|Overdue')+' '+fmtShort(d)+h};
- if(d===td)return tm&&tm<=nowHM()?{c:'late',t:t('Venció hoy|今天已过期|Overdue today')+h}:{c:'today',t:t('Hoy|今天|Today')+h};
+const isAppt=x=>x.kind==='appt';
+const addMin=(hm,m)=>{const[h,mi]=hm.split(':').map(Number);const v=Math.max(0,Math.min(23*60+59,h*60+mi+m));return pad(Math.floor(v/60))+':'+pad(v%60)};
+const minOf=hm=>{const[h,m]=hm.split(':').map(Number);return h*60+m};
+const fmtDur=m=>{const h=Math.floor(m/60),r=m%60;return L===1?(h?h+'小时':'')+(r?r+'分钟':''):h?h+' h'+(r?' '+r:''):r+' min'};
+const NEEDS=[5,10,15,30,45,60,90,120,180,240,360,480];
+function dueInfo(d,tm,end,appt){if(!d)return null;const td=today(),h=tm?' '+tm+(end?'–'+end:''):'';
+ if(d<td)return{c:'late',t:(appt?t('Fue el|日期：|Was on'):t('Venció|已过期|Overdue'))+' '+fmtShort(d)+h};
+ if(d===td)return tm&&(end||tm)<=nowHM()?{c:'late',t:(appt?t('Hoy (ya pasó)|今天（已过）|Today (past)'):t('Venció hoy|今天已过期|Overdue today'))+h}:{c:'today',t:t('Hoy|今天|Today')+h};
  if(d===addDays(td,1))return{c:'soon',t:t('Mañana|明天|Tomorrow')+h};return{c:'soon',t:fmtDay(d)+(tm?' · '+tm:'')}}
 const REP={w:'cada semana|每周|weekly',m:'cada mes|每月|monthly',y:'cada año|每年|yearly'};
 function visible(){if(todoView==='done')return data.todos.filter(x=>x.done&&!x.del).filter(x=>filter==='me'?x.who.includes(ME||'A'):filter==='other'?x.who.includes(OTHER()):true).filter(x=>!catF||x.cat===catF).sort((a,b)=>b.done-a.done);return active().filter(x=>filter==='me'?x.who.includes(ME||'A'):filter==='other'?x.who.includes(OTHER()):true).filter(x=>!catF||x.cat===catF).sort((a,b)=>sortMode==='date'?(dueKey(a)<dueKey(b)?-1:dueKey(a)>dueKey(b)?1:a.order-b.order):a.order-b.order)}
 function secOf(d){if(!d)return'none';const td=today();if(d<td)return'late';if(d===td)return'today';if(d===addDays(td,1))return'tom';if(d<=addDays(td,7))return'week';return'later'}
 const SECN={late:'Vencidos|已过期|Overdue',today:'Hoy|今天|Today',tom:'Mañana|明天|Tomorrow',week:'Próximos 7 días|未来 7 天|Next 7 days',later:'Más adelante|以后|Later',none:'Sin fecha|无日期|No date'};
-function listHTML(list){if(sortMode!=='date'||todoView==='done')return list.map(cardHTML).join('');let out='',cur=null;for(const x of list){const s=secOf(x.due);if(s!==cur){out+=`<p class="sec${s==='late'?' late':''}">${t(SECN[s])}</p>`;cur=s}out+=cardHTML(x)}return out}
+function listHTML(list){if(sortMode!=='date'||todoView==='done')return list.map(cardHTML).join('');let out='',cur=null;for(const x of list){const s=secOf(x.due);if(s!==cur){const nd=s==='today'?list.filter(y=>secOf(y.due)==='today'&&!isAppt(y)).reduce((n,y)=>n+(+y.need||0),0):0;out+=`<p class="sec${s==='late'?' late':''}">${t(SECN[s])}${nd?` · ⏳ ${fmtDur(nd)}`:''}</p>`;cur=s}out+=cardHTML(x)}return out}
 const PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
 const isMapsUrl=u=>/^https?:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(u);
 const nameFromMaps=u=>{const m=u.match(/\/maps\/(?:place|search)\/([^/@?]+)/);try{return m?decodeURIComponent(m[1].replace(/\+/g,' ')).trim():''}catch(_){return''}};
@@ -404,11 +410,12 @@ const mapsUrl=l=>l.u||'https://www.google.com/maps/search/?api=1&query='+encodeU
 const hasLoc=x=>x.loc&&(x.loc.n||x.loc.u);
 function cardHTML(x){
  if(x.done)return `<div class="card tint isdone nohdl" style="${tcv(x.cat)}" data-id="${x.id}"><button class="chk on" aria-label="${t('Volver a pendiente|恢复为待办|Mark as pending')}">${I.chk}</button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta"><span class="ex">✓ ${t('Completada el|完成于|Completed on')} ${fmtShort(ymd(new Date(x.done)))}</span>${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}</div></div><span class="av" style="background:${COL[x.who]||COL.AC}">${x.who==='AC'?'A+C':x.who}</span></div>`;
- const d=dueInfo(x.due,x.time),subs=x.subs||[],links=x.links||[];let ex=[];
+ const ap=isAppt(x),d=dueInfo(x.due,x.time,ap?x.end:'',ap),subs=x.subs||[],links=x.links||[];let ex=[];
+ if(!ap&&x.need)ex.push('⏳ '+fmtDur(x.need));
  if(subs.length)ex.push(`${subs.filter(s=>s.d).length}/${subs.length} ${t('subtareas|子任务|subtasks')}`);
  if(links.length)ex.push(`${links.length} ${links.length>1?t('adjuntos|附件|attachments'):t('adjunto|附件|attachment')}`);
  if(x.rep)ex.push('↻ '+t(REP[x.rep]));
- return `<div class="card tint${sortMode==='date'?' nohdl':''}" style="${tcv(x.cat)}" data-id="${x.id}">${sortMode==='date'?'':`<span class="hdl" aria-label="${t('Arrastrar para reordenar|拖动排序|Drag to reorder')}">${I.hdl}</span>`}<button class="chk" aria-label="${t('Completar|完成|Complete')}"></button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta">${d?`<span class="due ${d.c}">${d.t}</span>`:''}${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}${hasLoc(x)?`<button class="locc" data-map="${x.id}" aria-label="${t('Abrir en Google Maps|在 Google 地图中打开|Open in Google Maps')}">${PIN}<span>${esc(x.loc.n||'Google Maps')}</span></button>`:''}${ex.map(e=>`<span class="ex">${esc(e)}</span>`).join('')}</div></div><span class="av" style="background:${COL[x.who]||COL.AC}" aria-label="${who(x.who)}">${x.who==='AC'?'A+C':x.who}</span></div>`;
+ return `<div class="card tint${sortMode==='date'?' nohdl':''}" style="${tcv(x.cat)}" data-id="${x.id}">${sortMode==='date'?'':`<span class="hdl" aria-label="${t('Arrastrar para reordenar|拖动排序|Drag to reorder')}">${I.hdl}</span>`}<button class="chk" aria-label="${t('Completar|完成|Complete')}"></button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta">${ap?`<span class="kindc">📅 ${t('Cita|预约|Appointment')}</span>`:''}${d?`<span class="due ${d.c}">${d.t}</span>`:''}${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}${hasLoc(x)?`<button class="locc" data-map="${x.id}" aria-label="${t('Abrir en Google Maps|在 Google 地图中打开|Open in Google Maps')}">${PIN}<span>${esc(x.loc.n||'Google Maps')}</span></button>`:''}${ex.map(e=>`<span class="ex">${esc(e)}</span>`).join('')}</div></div><span class="av" style="background:${COL[x.who]||COL.AC}" aria-label="${who(x.who)}">${x.who==='AC'?'A+C':x.who}</span></div>`;
 }
 function statusLine(){
  if(!tok)return`<p class="status warn">${t('Solo en este móvil: falta la clave para compartir (Ajustes ⚙︎).|仅保存在此手机：缺少同步密钥（设置 ⚙︎）。|Only on this phone: the sharing key is missing (Settings ⚙︎).')}</p>`;
@@ -682,16 +689,21 @@ function openTodo(id,preset){
   const sh=$('#sh'),st=sh.scrollTop;const n=(d.subs||[]).filter(s=>s.d).length;
   const cats=data.cats.slice();if(d.cat&&!cats.includes(d.cat))cats.push(d.cat);
   sh.innerHTML=`<div class="shtop"><button class="tb" id="dClose">${t('Cerrar|关闭|Close')}</button><button class="tb strong" id="dSave">${t('Guardar|保存|Save')}</button></div>
-  <textarea class="ttl" id="dTitle" rows="1" placeholder="${t('Nuevo to-do|新任务|New to-do')}">${esc(d.title)}</textarea>
+  <textarea class="ttl" id="dTitle" rows="1" placeholder="${isAppt(d)?t('Nueva cita|新预约|New appointment'):t('Nuevo to-do|新任务|New to-do')}">${esc(d.title)}</textarea>
   <div class="grp">
+   <div class="row"><span>${t('Tipo|类型|Type')}</span><div class="seg">${[['todo','To-do'],['appt',t('Cita|预约|Appointment')]].map(([k,n])=>`<button data-k="${k}" class="${(isAppt(d)?'appt':'todo')===k?'on':''}" style="${(isAppt(d)?'appt':'todo')===k?'background:var(--ink)':''}">${n}</button>`).join('')}</div></div>
    <div class="row"><span>${t('Responsable|负责人|Who')}</span><div class="seg">${['A','C','AC'].map(w=>`<button data-w="${w}" class="${d.who===w?'on':''}" style="${d.who===w?'background:'+COL[w]:''}">${who(w)}</button>`).join('')}</div></div>
-   <div class="row col"><div class="rowi"><label for="dDue">Deadline</label><input type="date" id="dDue" value="${d.due}"></div><div class="quick"><button data-q="0">${t('Hoy|今天|Today')}</button><button data-q="1">+1 ${t('día|天|day')}</button><button data-q="7">+1 ${t('semana|周|week')}</button>${d.due?`<button data-q="x">${t('Quitar|清除|Clear')}</button>`:''}</div></div>
+   ${isAppt(d)?`<div class="row col"><div class="rowi"><label for="dDue">${t('Día|日期|Day')}</label><input type="date" id="dDue" value="${d.due}"></div><div class="quick"><button data-q="0">${t('Hoy|今天|Today')}</button><button data-q="1">+1 ${t('día|天|day')}</button><button data-q="7">+1 ${t('semana|周|week')}</button></div></div>
+   <div class="row"><label for="dTime">${t('Empieza|开始|Starts')}</label><input type="time" id="dTime" value="${d.time||''}"></div>
+   <div class="row col"><div class="rowi"><label for="dEnd">${t('Termina|结束|Ends')}</label><input type="time" id="dEnd" value="${d.end||''}"></div><div class="quick">${[30,60,90,120].map(m=>`<button data-du="${m}"${d.time&&d.end&&minOf(d.end)-minOf(d.time)===m?' style="background:var(--ink);color:#fff;border-color:var(--ink)"':''}>${fmtDur(m)}</button>`).join('')}</div></div>`:
+   `<div class="row col"><div class="rowi"><label for="dDue">Deadline</label><input type="date" id="dDue" value="${d.due}"></div><div class="quick"><button data-q="0">${t('Hoy|今天|Today')}</button><button data-q="1">+1 ${t('día|天|day')}</button><button data-q="7">+1 ${t('semana|周|week')}</button>${d.due?`<button data-q="x">${t('Quitar|清除|Clear')}</button>`:''}</div></div>
    ${d.due?`<div class="row col"><div class="rowi"><label for="dTime">${t('Hora (opcional)|时间（可选）|Time (optional)')}</label><input type="time" id="dTime" value="${d.time||''}"></div><div class="quick">${['09:00','13:00','18:00','21:00'].map(h=>`<button data-tm="${h}"${d.time===h?' style="background:var(--ink);color:#fff;border-color:var(--ink)"':''}>${h}</button>`).join('')}${d.time?`<button data-tm="">${t('Sin hora|不设时间|No time')}</button>`:''}</div></div>`:''}
+   <div class="row"><label for="dNeed">${t('Tiempo necesario|所需时间|Time needed')}</label><select id="dNeed"><option value="">—</option>${NEEDS.map(m=>`<option value="${m}"${+d.need===m?' selected':''}>${fmtDur(m)}</option>`).join('')}</select></div>`}
    <div class="row col"><span>${t('Categoría|类别|Category')}</span><div class="catpick">${cats.map(c=>`<button data-c="${esc(c)}" class="${c===d.cat?'on':''}" style="${tcv(c)}">${catIcon(c)}${esc(c)}</button>`).join('')}</div></div>
    <div class="row"><label for="dRep">${t('Repetir|重复|Repeat')}</label><select id="dRep">${[['',t('Nunca|不重复|Never')],['w',t('Cada semana|每周|Every week')],['m',t('Cada mes|每月|Every month')],['y',t('Cada año|每年|Every year')]].map(([k,v])=>`<option value="${k}"${d.rep===k?' selected':''}>${v}</option>`).join('')}</select></div>
    <div class="row"><label for="dG">${t('Añadir a Google Calendar|添加到 Google 日历|Add to Google Calendar')}</label><input type="checkbox" class="sw" id="dG"${d.gcal?' checked':''}></div>
   </div>
-  ${d.gcal?`<p class="hint">${!d.due?t('Pon un deadline para que aparezca en Google Calendar.|设置截止日期才能出现在 Google 日历里。|Set a deadline so it shows in Google Calendar.'):gOk()?(d.time?t('Se crea en tu Google Calendar a esa hora, con un aviso 30 minutos antes.|会在你的 Google 日历中按该时间创建，提前 30 分钟提醒。|Created in your Google Calendar at that time, with a reminder 30 minutes before.'):t('Se crea en tu Google Calendar con un aviso el día antes a las 9:00.|会在你的 Google 日历中创建，前一天 9:00 提醒。|Created in your Google Calendar with a reminder the day before at 9:00.')):t('Se creará en tu Google Calendar cuando conectes Google (pestaña Calendario).|连接 Google 后会添加到你的日历（日历页）。|It’ll be added once you connect Google (Calendar tab).')}</p>`:''}
+  ${d.gcal?`<p class="hint">${!d.due?t('Pon un deadline para que aparezca en Google Calendar.|设置截止日期才能出现在 Google 日历里。|Set a deadline so it shows in Google Calendar.'):gOk()?(isAppt(d)?t('Se crea en tu Google Calendar de la hora de inicio a la de fin, con un aviso 30 minutos antes.|会在你的 Google 日历中按开始和结束时间创建，提前 30 分钟提醒。|Created in your Google Calendar from start to end, with a reminder 30 minutes before.'):d.time?t('Se crea en tu Google Calendar a esa hora, con un aviso 30 minutos antes.|会在你的 Google 日历中按该时间创建，提前 30 分钟提醒。|Created in your Google Calendar at that time, with a reminder 30 minutes before.'):t('Se crea en tu Google Calendar con un aviso el día antes a las 9:00.|会在你的 Google 日历中创建，前一天 9:00 提醒。|Created in your Google Calendar with a reminder the day before at 9:00.')):t('Se creará en tu Google Calendar cuando conectes Google (pestaña Calendario).|连接 Google 后会添加到你的日历（日历页）。|It’ll be added once you connect Google (Calendar tab).')}</p>`:''}
   <p class="lbl">${t('Lugar|地点|Location')}</p>
   <div class="grp"><div class="locin">${PIN}<input id="dLoc" value="${esc(d.loc&&d.loc.n||'')}" placeholder="${t('Dirección, sitio o link de Google Maps|地址、地点或 Google 地图链接|Address, place or Google Maps link')}" enterkeyhint="done" autocomplete="street-address"></div>
    ${hasLoc(d)?`<div class="locacts"><button class="locb main" id="dLocOpen">${PIN}${t('Abrir en Google Maps|在 Google 地图中打开|Open in Google Maps')}</button>${d.loc.u?`<span class="lsub" style="align-self:center">✓ ${t('Lugar de Google Maps|Google 地图地点|Google Maps place')}</span>`:''}<button class="locb" id="dLocX">${t('Quitar|清除|Clear')}</button></div>`:`<div class="locacts"><button class="locb" id="dLocFind">${PIN}${t('Buscar en Google Maps|在 Google 地图中搜索|Search Google Maps')}</button></div>`}</div>
@@ -714,7 +726,12 @@ function openTodo(id,preset){
   sh.querySelector('#dSave').onclick=()=>{if(save())closeSheet()};
   sh.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{d.who=b.dataset.w;draw()});
   sh.querySelector('#dDue').onchange=e=>{d.due=e.target.value;if(!d.due)delete d.time;draw()};
-  const dti=sh.querySelector('#dTime');if(dti)dti.onchange=e=>{if(e.target.value)d.time=e.target.value;else delete d.time;draw()};
+  const dti=sh.querySelector('#dTime');if(dti)dti.onchange=e=>{const old=d.time;if(e.target.value)d.time=e.target.value;else delete d.time;
+   if(isAppt(d)&&d.time){const dur=old&&d.end?minOf(d.end)-minOf(old):60;d.end=addMin(d.time,dur>0?dur:60)}draw()};
+  const den=sh.querySelector('#dEnd');if(den)den.onchange=e=>{if(e.target.value)d.end=e.target.value;else delete d.end;draw()};
+  sh.querySelectorAll('[data-du]').forEach(b=>b.onclick=()=>{if(!d.time)d.time='10:00';d.end=addMin(d.time,+b.dataset.du);draw()});
+  const dne=sh.querySelector('#dNeed');if(dne)dne.onchange=e=>{if(e.target.value)d.need=+e.target.value;else delete d.need};
+  sh.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(b.dataset.k==='appt'){d.kind='appt';if(!d.due)d.due=today();if(!d.time)d.time='10:00';if(!d.end)d.end=addMin(d.time,60)}else{delete d.kind;delete d.end}draw()});
   sh.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{if(b.dataset.tm)d.time=b.dataset.tm;else delete d.time;draw()});
   sh.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q;if(q==='x')delete d.time;d.due=q==='x'?'':q==='0'?today():addDays(d.due&&d.due>=today()?d.due:today(),+q);draw()});
   sh.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{d.cat=d.cat===b.dataset.c?'':b.dataset.c;draw()});
@@ -747,6 +764,8 @@ function openTodo(id,preset){
  }
  function save(quiet){
   d.title=d.title.trim();if(!d.title){alert(t('Escribe un título.|请输入标题。|Write a title.'));return false}
+  if(isAppt(d)){if(!d.due||!d.time||!d.end){alert(t('Una cita necesita día, hora de inicio y hora de fin.|预约需要日期、开始和结束时间。|An appointment needs a day, a start and an end time.'));return false}
+   if(d.end<=d.time){alert(t('La hora de fin tiene que ser después de la de inicio.|结束时间必须晚于开始时间。|The end time must be after the start time.'));return false}delete d.need}
   (d._rm||[]).forEach(delFile);delete d._rm;
   const cur=ex&&(byId(d.id)||ex);if(cur){d.gev=cur.gev;Object.assign(cur,d);touch(cur)}else{const all=active();d.order=all.length?Math.min(...all.map(x=>x.order))-1:0;data.todos.push(d);touch(d)}
   render();syncMirrors();if(!quiet)toast(t('Guardado|已保存|Saved'));return true;
@@ -803,10 +822,10 @@ async function syncMirrors(){
    const want=x.gcal&&x.due&&!x.done&&!x.del,ev=x.gev;
    if(ev&&ev.cal!==myEmail())continue;
    const lk=hasLoc(x)?x.loc.n+'|'+(x.loc.u||''):'';
-   const dk=x.time?x.due+'T'+x.time:x.due;
+   const ap=isAppt(x)&&x.time&&x.end,dur=ap?minOf(x.end)-minOf(x.time):(+x.need||30),dk=x.time?x.due+'T'+x.time+(ap?'-'+x.end:'')+'/'+dur:x.due;
    if(want&&(!ev||ev.due!==dk||ev.title!==x.title||(ev.loc||'')!==lk)){
-    const tz=myTz(),[hh,mm]=(x.time||'0:0').split(':').map(Number),[yy,mo,dd]=x.due.split('-').map(Number),e2=new Date(yy,mo-1,dd,hh,mm+30),loc2=d=>ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':00';
-    const body={summary:'☑ '+x.title,...(x.time?{start:{dateTime:x.due+'T'+x.time+':00',timeZone:tz},end:{dateTime:loc2(e2),timeZone:tz}}:{start:{date:x.due},end:{date:addDays(x.due,1)}}),location:hasLoc(x)?x.loc.n:'',description:'MG Family Planner'+(hasLoc(x)?'\n📍 '+mapsUrl(x.loc):''),transparency:'transparent',extendedProperties:{private:{mgfp:x.id}},reminders:{useDefault:false,overrides:[{method:'popup',minutes:x.time?30:900}]}};
+    const tz=myTz(),[hh,mm]=(x.time||'0:0').split(':').map(Number),[yy,mo,dd]=x.due.split('-').map(Number),e2=new Date(yy,mo-1,dd,hh,mm+dur),loc2=d=>ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':00';
+    const body={summary:(ap?'📅 ':'☑ ')+x.title,...(x.time?{start:{dateTime:x.due+'T'+x.time+':00',timeZone:tz},end:{dateTime:loc2(e2),timeZone:tz}}:{start:{date:x.due},end:{date:addDays(x.due,1)}}),location:hasLoc(x)?x.loc.n:'',description:'MG Family Planner'+(hasLoc(x)?'\n📍 '+mapsUrl(x.loc):''),transparency:'transparent',extendedProperties:{private:{mgfp:x.id}},reminders:{useDefault:false,overrides:[{method:'popup',minutes:x.time?30:900}]}};
     let r;try{r=ev?await gapi('calendars/primary/events/'+encodeURIComponent(ev.id),{method:'PATCH',body:JSON.stringify(body)}):null}catch(e){if(e.message==='gauth')throw e;r=null}
     if(!r)r=await gapi('calendars/primary/events',{method:'POST',body:JSON.stringify(body)});
     x.gev={id:r.id,cal:myEmail(),due:dk,title:x.title,loc:lk};touch(x);changed=true;
@@ -878,7 +897,7 @@ function renderCal(){
  ${calNote()}
  <div class="dlist"><h3>${fmtLong(selDay)}</h3>
  ${dayEv.map(e=>`<button class="dcard" style="width:100%;border:none;text-align:left" data-ev="${esc(e.id)}"><span class="bar" style="background:${e.color}"></span><div style="flex:1;min-width:0"><p style="font-weight:600">${esc(e.title)}</p><p class="s">${e.allDay?t('Todo el día|全天|All day'):fmtTime(e.st)+' – '+fmtTime(e.et)}${e.loc?' · '+esc(e.loc):''}</p></div></button>`).join('')}
- ${dayTd.map(x=>`<button class="dcard tododue" style="width:100%;text-align:left" data-td="${x.id}"><span class="cic" style="${tcv(x.cat)}">${catIcon(x.cat)}</span><div style="flex:1;min-width:0"><p style="font-weight:600">${esc(x.title)}</p><p class="s">${x.time?'⏰ '+x.time+' · ':''}Deadline to-do${x.cat?' · '+esc(x.cat):''} · ${who(x.who)}</p></div><span class="s" style="color:var(--acc);font-weight:600">${t('Abrir|打开|Open')} ›</span></button>`).join('')}
+ ${dayTd.map(x=>`<button class="dcard tododue" style="width:100%;text-align:left" data-td="${x.id}"><span class="cic" style="${tcv(x.cat)}">${catIcon(x.cat)}</span><div style="flex:1;min-width:0"><p style="font-weight:600">${esc(x.title)}</p><p class="s">${isAppt(x)?'📅 '+x.time+'–'+x.end+' · '+t('Cita|预约|Appointment'):(x.time?'⏰ '+x.time+' · ':'')+'Deadline to-do'+(x.need?' · ⏳ '+fmtDur(x.need):'')}${x.cat?' · '+esc(x.cat):''} · ${who(x.who)}</p></div><span class="s" style="color:var(--acc);font-weight:600">${t('Abrir|打开|Open')} ›</span></button>`).join('')}
  ${dayBd.map(b=>bcardHTML(b,selDay)).join('')}
  ${!dayEv.length&&!dayTd.length&&!dayBd.length?`<p class="empty" style="padding:16px">${t('Nada este día.|这天没有安排。|Nothing this day.')}</p>`:''}</div>`;
  bindHeader(v);
@@ -977,10 +996,12 @@ async function checkPush(){
 }
 // El mismo texto que manda el aviso de las 8:30 (versión de la app, para «Ver ejemplo»)
 function digest(){
- const td=today(),open=active().filter(x=>!x.done&&x.due).sort((a,b)=>dueKey(a)<dueKey(b)?-1:1),tt=open.filter(x=>x.due===td),late=open.filter(x=>x.due<td);
+ const td=today(),open=active().filter(x=>!x.done&&x.due).sort((a,b)=>dueKey(a)<dueKey(b)?-1:1),tt=open.filter(x=>x.due===td),late=open.filter(x=>x.due<td&&!isAppt(x));
  const y=+td.slice(0,4),bd=(data.bdays||[]).filter(b=>!b.del&&bdayDate(b,y)===td);
  const tag=x=>x.who==='A'||x.who==='C'?' · '+who(x.who):'';const lines=[];
- if(tt.length){lines.push(`📋 ${tt.length} ${tt.length>1?t('tareas para hoy|项今日任务|tasks for today'):t('tarea para hoy|项今日任务|task for today')}`);tt.slice(0,5).forEach(x=>lines.push('• '+(x.time?x.time+' · ':'')+x.title+tag(x)));if(tt.length>5)lines.push('… +'+(tt.length-5))}
+ const ta=tt.filter(isAppt),tn=tt.filter(x=>!isAppt(x)),need=tn.reduce((n,x)=>n+(+x.need||0),0);
+ if(ta.length){lines.push(`📅 ${ta.length} ${ta.length>1?t('citas hoy|个今日预约|appointments today'):t('cita hoy|个今日预约|appointment today')}`);ta.slice(0,5).forEach(x=>lines.push('• '+x.time+'–'+x.end+' · '+x.title+tag(x)))}
+ if(tn.length){lines.push(`📋 ${tn.length} ${tn.length>1?t('tareas para hoy|项今日任务|tasks for today'):t('tarea para hoy|项今日任务|task for today')}${need?` (≈ ${fmtDur(need)})`:''}`);tn.slice(0,5).forEach(x=>lines.push('• '+(x.time?x.time+' · ':'')+x.title+(x.need?` (${fmtDur(x.need)})`:'')+tag(x)));if(tn.length>5)lines.push('… +'+(tn.length-5))}
  if(late.length)lines.push(`⚠️ ${late.length} ${late.length>1?t('vencidas|项已过期|overdue'):t('vencida|项已过期|overdue')}: ${late.slice(0,3).map(x=>x.title).join(', ')}${late.length>3?'…':''}`);
  bd.forEach(b=>{const age=b.year?y-+b.year:0;lines.push('🎂 '+t('Cumpleaños de |今天生日：|Birthday: ')+b.name+(age>0?` (${age})`:''))});
  if(!lines.length)lines.push(t('Nada pendiente para hoy 🙌|今天没有待办 🙌|Nothing due today 🙌'));
@@ -1023,7 +1044,7 @@ function openSettings(){
  <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v13</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v14</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
