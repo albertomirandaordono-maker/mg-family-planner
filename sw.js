@@ -1,6 +1,6 @@
 // Guarda la app en el móvil para que abra rápido y funcione sin conexión.
-const V='mgfp-v21';
-const FILES=['./','index.html','manifest.json','icon.svg','icon-180.png','icon-192.png','icon-512.png','pdfjs/pdf.min.mjs','pdfjs/pdf.worker.min.mjs'];
+const V='mgfp-v22';
+const FILES=['./','index.html','manifest.json','icon.svg','icons/ajustes.png','icons/arrastrar.png','icons/avion.png','icons/bebe.png','icons/calendario.png','icons/casa.png','icons/completado.png','icons/compra.png','icons/cumpleanos.png','icons/documentos.png','icons/punto.png','icons/toddler.png','icons/todos.png','icons/trabajo.png','icons/ubicacion.png','icon-180.png','icon-192.png','icon-512.png','pdfjs/pdf.min.mjs','pdfjs/pdf.worker.min.mjs'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

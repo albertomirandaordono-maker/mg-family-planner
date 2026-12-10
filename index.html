@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#EAF0F6">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg">
+<link rel="icon" href="icon-192.png">
 <title>MG Family Planner</title>
 <style>
 :root{--bg:#EAF0F6;--ink:#1F3550;--mut:#4B5D73;--card:#fff;--soft:#F6F9FC;--line:#D4DEEA;--chip:#EEF2F7;--acc:#2C5A8C;--late-bg:#FBE3DF;--late:#A8321F;--today-bg:#FCEBD6;--today:#8A4B12;--soon-bg:#E3ECF7;--soon:#24507F;--ok:#2F7D5B}
@@ -108,6 +108,10 @@ button.wd:active{background:#EEF3F8}button.wd.sel{background:#E6EEF7;box-shadow:
 .card.fading{opacity:.6}
 .clearb{display:block;margin:16px auto;border:none;background:none;color:var(--late);font-size:14px;padding:8px}
 .chk.on{background:var(--ok);border-color:var(--ok)}
+.chk.on.img{background:none;border:0;width:30px;height:30px;margin:0 6px 0 -1px}.chk.on.img img{width:100%;height:100%;border-radius:50%;animation:chkPop .35s cubic-bezier(.2,.9,.3,1.4)}@keyframes chkPop{from{transform:scale(.4)}to{transform:scale(1)}}
+.ib .gimg{width:100%;height:100%;border-radius:50%}.ib:has(.gimg){border:0;background:none}
+.hdl .himg{width:24px;height:24px;border-radius:50%;opacity:.85}
+.pimg{width:16px;height:16px;border-radius:50%;flex:none}
 .cb{flex:1;min-width:0}
 .ti{margin:0;font-size:15px;font-weight:600;line-height:1.3;word-wrap:break-word}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:12px}
@@ -118,6 +122,7 @@ button.wd:active{background:#EEF3F8}button.wd.sel{background:#E6EEF7;box-shadow:
 .card.nohdl{padding-left:12px}
 .cic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--tc) 14%,#fff);color:var(--tc);margin-right:2px}
 .ci{width:19px;height:19px;flex:none}
+.cic:has(.ci.img){background:none}.cic .ci.img{width:100%;height:100%;border-radius:50%}.catpick button .ci.img{width:22px;height:22px;border-radius:50%}.sub .cic .ci.img{width:100%;height:100%}
 .sec{margin:10px 6px 0;font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
 .sec.late{color:var(--late)}
 .sec.done{color:var(--ok)}
@@ -132,10 +137,10 @@ button.wd:active{background:#EEF3F8}button.wd.sel{background:#E6EEF7;box-shadow:
 .kindc{background:#1F3550;color:#fff;border-radius:6px;padding:2px 7px;font-weight:600}
 .locc{border:none;background:#fff;color:var(--acc);border-radius:6px;padding:2px 7px 2px 5px;font:600 12px/1.3 inherit;display:inline-flex;align-items:center;gap:3px;max-width:190px;box-shadow:inset 0 0 0 1px #D4DEEA}
 .locc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.locc svg,.locb svg{width:13px;height:13px;flex:none}
+.locc svg,.locb svg{width:13px;height:13px;flex:none}.locc .pimg{width:15px;height:15px}.locb .pimg{width:20px;height:20px}
 .locin{display:flex;align-items:center;gap:8px;min-height:46px;border-bottom:1px solid #E6ECF3}
 .locin input{flex:1;min-width:0;border:none;outline:none;background:none;font-size:15px;color:var(--ink);padding:10px 0}
-.locin svg{width:18px;height:18px;color:var(--acc);flex:none}
+.locin svg{width:18px;height:18px;color:var(--acc);flex:none}.locin .pimg{width:24px;height:24px}
 .locacts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0}
 .locb{display:inline-flex;align-items:center;gap:6px;border:1px solid #CBD6E3;background:#fff;border-radius:999px;height:34px;padding:0 12px;font-size:13px;color:var(--ink)}
 .locb.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
@@ -148,7 +153,7 @@ button .fc{width:34px;height:34px;border-radius:50%;vertical-align:middle;margin
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;pointer-events:none;padding:0 max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .glass{pointer-events:auto;display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.42);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.7);box-shadow:0 8px 28px rgba(31,53,80,.16),inset 0 1px 0 rgba(255,255,255,.8);border-radius:999px;padding:4px;transition:padding .3s,background .35s,box-shadow .35s,border-color .35s}
 .tabbar button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;min-width:76px;padding:0 10px;border-radius:999px;font:600 10.5px/1.1 -apple-system,system-ui,sans-serif;color:#6B7D92;-webkit-tap-highlight-color:transparent;transition:min-height .3s,min-width .3s,padding .3s,background .2s}
-.tabbar svg{width:24px;height:24px;transition:width .3s,height .3s}
+.tabbar svg,.tabbar .ti2{width:30px;height:30px;transition:width .3s,height .3s,opacity .2s,filter .2s}.tabbar button:not(.on) .ti2{opacity:.8;filter:saturate(.75)}
 .tabbar span{display:block;max-height:14px;max-width:120px;overflow:hidden;white-space:nowrap;transition:max-height .3s,max-width .3s,opacity .2s}
 .tabbar button.on{color:var(--ink);background:rgba(31,53,80,.12)}
 .tabbar.mini{transform:translateY(4px)}
@@ -267,9 +272,9 @@ textarea.notes{width:100%;border:none;outline:none;resize:vertical;min-height:70
 </main>
 <button class="fab" id="fab" aria-label="Nuevo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
 <nav class="tabbar" id="tabs"><div class="glass">
-<button id="tab-todos" class="on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l2 2 3-3"/><line x1="12" y1="7" x2="20" y2="7"/><path d="M4 16l2 2 3-3"/><line x1="12" y1="17" x2="20" y2="17"/></svg><span>To-dos</span></button>
-<button id="tab-cal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg><span></span></button>
-<button id="tab-bd"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/></svg><span></span></button>
+<button id="tab-todos" class="on"><img class="ti2" src="icons/todos.png" alt=""><span>To-dos</span></button>
+<button id="tab-cal"><img class="ti2" src="icons/calendario.png" alt=""><span></span></button>
+<button id="tab-bd"><img class="ti2" src="icons/cumpleanos.png" alt=""><span></span></button>
 </div></nav>
 <div id="ov" hidden><div id="sh" role="dialog" aria-modal="true"></div></div>
 <div id="toast"><span id="toastm"></span><button id="toastb"></button></div>
@@ -291,6 +296,7 @@ const FACE={A:iniSVG('A'),C:iniSVG('C')};
 async function loadFaces(){
  let ch=false;
  for(const w of['A','C']){try{const b=await kv('face-'+w);if(b instanceof Blob){FACE[w]=URL.createObjectURL(b);ch=true}}catch(_){}}
+ try{const b=await kv('fam');if(b instanceof Blob){CIMG.users=URL.createObjectURL(b);ch=true}}catch(_){}
  if(ch)render();
  if(!tok)return;ch=false;
  for(const w of['A','C']){try{
@@ -298,6 +304,7 @@ async function loadFaces(){
   if(j.sha===ls('mgfp-face-'+w)&&FACE[w].startsWith('blob:'))continue;
   const bin=atob(j.content.replace(/\n/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   const b=new Blob([u],{type:'image/jpeg'});await kv('face-'+w,b);ls('mgfp-face-'+w,j.sha);FACE[w]=URL.createObjectURL(b);ch=true}catch(_){}}
+ try{const r=await gh('caras/familia.png');if(r.ok){const j=await r.json();if(j.sha!==ls('mgfp-fam')||!CIMG.users){const bin=atob(j.content.replace(/\n/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const b=new Blob([u],{type:'image/png'});await kv('fam',b);ls('mgfp-fam',j.sha);CIMG.users=URL.createObjectURL(b);ch=true}}}catch(_){}
  if(ch)render();
 }
 const faceImg=w=>`<img src="${FACE[w]}" alt="">`;
@@ -313,10 +320,14 @@ const IP={
  briefcase:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
  dot:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/>'
 };
-const CATDEF={casa:['house','#4f6f93'],leo:['baby','#6964a0'],mateo:['baby','#a65d6e'],familia:['users','#a3577f'],viajes:['plane','#4d7790'],compras:['cart','#b0741c'],papeles:['file','#6e6661'],trabajo:['briefcase','#4a7d77']};
+const CATDEF={casa:['house','#4f6f93'],leo:['toddler','#6964a0'],mateo:['bebe','#a65d6e'],familia:['users','#a3577f'],viajes:['plane','#4d7790'],compras:['cart','#b0741c'],papeles:['file','#6e6661'],trabajo:['briefcase','#4a7d77']};
 const normC=c=>String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 const catDef=c=>CATDEF[normC(c)]||['dot','#68727a'];
-const catIcon=c=>`<svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[catDef(c)[0]]}</svg>`;
+IP.toddler=IP.bebe=IP.baby;
+// Dibujos de las categorías (icons/*.png). Familia lleva caras: está en el repo privado y se carga con la clave.
+const CIMG={house:'icons/casa.png',plane:'icons/avion.png',file:'icons/documentos.png',cart:'icons/compra.png',briefcase:'icons/trabajo.png',dot:'icons/punto.png',toddler:'icons/toddler.png',bebe:'icons/bebe.png',baby:'icons/bebe.png',users:''};
+const catIcon=c=>{const k=catDef(c)[0];return CIMG[k]?`<img class="ci img" src="${CIMG[k]}" alt="">`:catSvg(c)};
+const catSvg=c=>`<svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[catDef(c)[0]]}</svg>`;
 const tcv=c=>'--tc:'+catDef(c)[1];
 const GSCOPE='https://www.googleapis.com/auth/calendar';
 
@@ -456,8 +467,10 @@ $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'){if(onCloseSheet)onC
 
 // ====== Iconos ======
 const I={
- gear:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
- hdl:'<svg width="14" height="22" viewBox="0 0 14 22" fill="currentColor" aria-hidden="true"><circle cx="4" cy="5" r="1.7"/><circle cx="10" cy="5" r="1.7"/><circle cx="4" cy="11" r="1.7"/><circle cx="10" cy="11" r="1.7"/><circle cx="4" cy="17" r="1.7"/><circle cx="10" cy="17" r="1.7"/></svg>',
+ gear:'<img class="gimg" src="icons/ajustes.png" alt="">',
+ gearOld:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+ hdl:'<img class="himg" src="icons/arrastrar.png" alt="">',
+ hdlOld:'<svg width="14" height="22" viewBox="0 0 14 22" fill="currentColor" aria-hidden="true"><circle cx="4" cy="5" r="1.7"/><circle cx="10" cy="5" r="1.7"/><circle cx="4" cy="11" r="1.7"/><circle cx="10" cy="11" r="1.7"/><circle cx="4" cy="17" r="1.7"/><circle cx="10" cy="17" r="1.7"/></svg>',
  chk:'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5l2.6 2.6L11 4.6"/></svg>'
 };
 const langBtn=()=>`<button class="pill" id="langb" aria-label="Idioma">${['ES','中','EN'][L]}</button>`;
@@ -489,13 +502,14 @@ function doneHTML(list){
  return out;
 }
 function listHTML(list){if(todoView==='done')return doneHTML(list);if(sortMode!=='date')return list.map(cardHTML).join('');let out='',cur=null;for(const x of list){const s=secOf(x.due);if(s!==cur){const nd=s==='today'?list.filter(y=>secOf(y.due)==='today'&&!isAppt(y)).reduce((n,y)=>n+(+y.need||0),0):0;out+=`<p class="sec${s==='late'?' late':''}">${t(SECN[s])}${nd?` · ⏳ ${fmtDur(nd)}`:''}</p>`;cur=s}out+=cardHTML(x)}return out}
-const PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+const DONEIMG='<img src="icons/completado.png" alt="">';
+const PIN='<img class="pimg" src="icons/ubicacion.png" alt="">',PINOld='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
 const isMapsUrl=u=>/^https?:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(u);
 const nameFromMaps=u=>{const m=u.match(/\/maps\/(?:place|search)\/([^/@?]+)/);try{return m?decodeURIComponent(m[1].replace(/\+/g,' ')).trim():''}catch(_){return''}};
 const mapsUrl=l=>l.u||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.n);
 const hasLoc=x=>x.loc&&(x.loc.n||x.loc.u);
 function cardHTML(x){
- if(x.done)return `<div class="card tint isdone nohdl" style="${tcv(x.cat)}" data-id="${x.id}"><button class="chk on" aria-label="${t('Volver a pendiente|恢复为待办|Mark as pending')}">${I.chk}</button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta"><span class="ex">✓ ${fmtTime(new Date(doneTs(x)).toISOString())}</span>${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}</div></div>${avHTML(x.who)}</div>`;
+ if(x.done)return `<div class="card tint isdone nohdl" style="${tcv(x.cat)}" data-id="${x.id}"><button class="chk on img" aria-label="${t('Volver a pendiente|恢复为待办|Mark as pending')}">${DONEIMG}</button><span class="cic">${catIcon(x.cat)}</span><div class="cb"><p class="ti">${esc(x.title)}</p><div class="meta"><span class="ex">✓ ${fmtTime(new Date(doneTs(x)).toISOString())}</span>${x.cat?`<span class="cat">${esc(x.cat)}</span>`:''}</div></div>${avHTML(x.who)}</div>`;
  const ap=isAppt(x),d=dueInfo(x.due,x.time,ap?x.end:'',ap),subs=x.subs||[],links=x.links||[];let ex=[];
  if(!ap&&x.need)ex.push('⏳ '+fmtDur(x.need));
  if(subs.length)ex.push(`${subs.filter(s=>s.d).length}/${subs.length} ${t('subtareas|子任务|subtasks')}`);
@@ -828,7 +842,7 @@ function dayWin(w){
 function completeTodo(id,btn){
  const x=byId(id);if(!x)return;
  celebrate(btn);
- if(btn){btn.classList.add('on');btn.innerHTML=I.chk;btn.closest('.card').classList.add('fading')}
+ if(btn){btn.classList.add('on','img');btn.innerHTML=DONEIMG;btn.closest('.card').classList.add('fading')}
  setTimeout(()=>{
   x.done=Date.now();touch(x);let clone=null;
   if(x.rep&&x.due){clone={...JSON.parse(JSON.stringify(x)),id:uid(),due:nextDue(x),done:0,gev:null,subs:(x.subs||[]).map(s=>({...s,d:false}))};data.todos.push(clone);touch(clone)}
@@ -1204,7 +1218,7 @@ function openSettings(){
  <div class="grp">${pushHTML()}</div>
  <p class="lbl">${t('Categorías|类别|Categories')}</p>
  <div class="grp">${data.cats.map((c,i)=>`<div class="sub"><span class="cic" style="${tcv(c)}">${catIcon(c)}</span><input value="${esc(c)}" data-cn="${i}" aria-label="${t('Categoría|类别|Category')}"><button class="x" data-cd="${i}" aria-label="${t('Quitar|删除|Remove')}">×</button></div>`).join('')}<div class="sub"><input id="newcat" placeholder="+ ${t('Nueva categoría|新类别|New category')}" enterkeyhint="done"></div></div>
- <p class="hint" style="margin-top:4px">MG Family Planner · v21</p>`;
+ <p class="hint" style="margin-top:4px">MG Family Planner · v22</p>`;
  openSheet(html,sh=>{
   const g=id=>sh.querySelector(id);
   g('#sx').onclick=()=>{closeSheet();render()};
