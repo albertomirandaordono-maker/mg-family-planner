@@ -294,6 +294,7 @@ const COL={A:'#2F6DB5',C:'#B5541F',AC:'#2F7D5B'};
 const iniSVG=w=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><circle cx="30" cy="30" r="30" fill="${COL[w]}"/><text x="30" y="39" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif" font-size="26" font-weight="800" fill="#fff">${w}</text></svg>`);
 const FACE={A:iniSVG('A'),C:iniSVG('C')};
 async function loadFaces(){
+ loadCatPriv();
  let ch=false;
  for(const w of['A','C']){try{const b=await kv('face-'+w);if(b instanceof Blob){FACE[w]=URL.createObjectURL(b);ch=true}}catch(_){}}
  try{const b=await kv('fam');if(b instanceof Blob){CIMG.users=URL.createObjectURL(b);ch=true}}catch(_){}
@@ -320,10 +321,19 @@ const IP={
  briefcase:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
  dot:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/>'
 };
-const CATDEF={casa:['house','#4f6f93'],leo:['toddler','#6964a0'],mateo:['bebe','#a65d6e'],familia:['users','#a3577f'],viajes:['plane','#4d7790'],compras:['cart','#b0741c'],papeles:['file','#6e6661'],trabajo:['briefcase','#4a7d77']};
+const CATDEF={casa:['house','#4f6f93'],familia:['users','#a3577f'],viajes:['plane','#4d7790'],compras:['cart','#b0741c'],papeles:['file','#6e6661'],trabajo:['briefcase','#4a7d77']};
 const normC=c=>String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
-const catDef=c=>CATDEF[normC(c)]||['dot','#68727a'];
+// Las categorías con nombre propio (icono y color) están en el repo PRIVADO (data/categorias.json) y se cachean en el móvil.
+let CATPRIV={};
+function setCatPriv(o){const r={};for(const k in(o||{})){const v=o[k];if(Array.isArray(v)&&IP[v[0]]&&/^#[0-9a-f]{6}$/i.test(v[1]))r[normC(k)]=[v[0],v[1]]}CATPRIV=r}
+async function loadCatPriv(){
+ if(!tok)return;
+ try{const r=await gh('data/categorias.json',{headers:{Accept:'application/vnd.github.raw'}});if(!r.ok)return;
+  const s=await r.text();if(s===ls('mgfp-cats'))return;setCatPriv(JSON.parse(s));ls('mgfp-cats',s);render()}catch(_){}
+}
+const catDef=c=>CATPRIV[normC(c)]||CATDEF[normC(c)]||['dot','#68727a'];
 IP.toddler=IP.bebe=IP.baby;
+try{setCatPriv(JSON.parse(ls('mgfp-cats')||'{}'))}catch(_){}
 // Dibujos de las categorías (icons/*.png). Familia lleva caras: está en el repo privado y se carga con la clave.
 const CIMG={house:'icons/casa.png',plane:'icons/avion.png',file:'icons/documentos.png',cart:'icons/compra.png',briefcase:'icons/trabajo.png',dot:'icons/punto.png',toddler:'icons/toddler.png',bebe:'icons/bebe.png',baby:'icons/bebe.png',users:''};
 const catIcon=c=>{const k=catDef(c)[0];return CIMG[k]?`<img class="ci img" src="${CIMG[k]}" alt="">`:catSvg(c)};
